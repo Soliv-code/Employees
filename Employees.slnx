@@ -1,10 +1,10 @@
 <Solution>
   <Folder Name="/Docs/">
-    <File Path="../README.md" />
+    <File Path="README.md" />
   </Folder>
   <Folder Name="/Git/">
-    <File Path="../.gitattributes" />
-    <File Path="../.gitignore" />
+    <File Path=".gitattributes" />
+    <File Path=".gitignore" />
   </Folder>
   <Project Path="Employees.API/Employees.API.csproj" />
   <Project Path="Employees.Application/Employees.Application.csproj" />

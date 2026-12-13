@@ -1,4 +1,7 @@
 <Solution>
+  <Folder Name="/Docker/">
+    <File Path="../Docker/docker-compose.yml" />
+  </Folder>
   <Folder Name="/Docs/">
     <File Path="README.md" />
   </Folder>

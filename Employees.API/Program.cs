@@ -4,6 +4,10 @@ using Employees.Infrastructure;
 using Employees.Infrastructure.Repositories;
 using Microsoft.EntityFrameworkCore;
 
+// Устанавливаем кодировку UTF8 для отображения emoji в консоли
+Console.OutputEncoding = System.Text.Encoding.UTF8;
+
+
 var builder = WebApplication.CreateBuilder(args);
 
 // Регистрируем DbContext с провайдером PostgreSQL

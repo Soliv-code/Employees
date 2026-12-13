@@ -369,3 +369,5 @@ appsettings.json
 appsettings.Development.json
 appsettings.*.json
 !appsettings.json.example
+/Employees.API/appsettings.json
+/Employees.API/appsettings.Development.json

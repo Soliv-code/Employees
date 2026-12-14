@@ -44,5 +44,20 @@ public interface IDepartmentRepository
     /// <returns>Созданное подразделение с заполненным идентификатором.</returns>
     Task<Department> CreateAsync(Department department, CancellationToken cancellationToken = default);
 
+    /// <summary>
+    /// Обновляет данные существующего подразделения.
+    /// </summary>
+    /// <param name="department">Обновляемый объект подразделения.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Обновлённое подразделение.</returns>
+    Task<Department> UpdateAsync(Department department, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Удаляет подразделение из базы данных.
+    /// </summary>
+    /// <param name="department">Подразделение для удаления.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    Task DeleteAsync(Department department, CancellationToken cancellationToken = default);
+
 
 }

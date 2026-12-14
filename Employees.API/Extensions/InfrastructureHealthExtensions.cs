@@ -12,7 +12,7 @@ public static class InfrastructureHealthExtensions
     public static async Task CheckDatabaseConnectionAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
-        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        var _logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
         var dbContext = scope.ServiceProvider.GetRequiredService<EmployeesDbContext>();
 
         try
@@ -21,17 +21,17 @@ public static class InfrastructureHealthExtensions
 
             if (canConnect)
             {
-                logger.LogInformation("✅ База данных доступна: {Database}", dbContext.Database.GetDbConnection().Database);
+                _logger.LogInformation("✅ База данных доступна: {Database}", dbContext.Database.GetDbConnection().Database);
             }
             else
             {
-                logger.LogError("❌ База данных недоступна! Проверь docker compose ps");
+                _logger.LogError("❌ База данных недоступна! Проверь docker compose ps");
                 throw new InvalidOperationException("Не удалось подключиться к базе данных");
             }
         }
         catch (Exception ex) when (ex is not InvalidOperationException)
         {
-            logger.LogError(ex, "❌ Ошибка при проверке подключения к БД: {Message}", ex.Message);
+            _logger.LogError(ex, "❌ Ошибка при проверке подключения к БД: {Message}", ex.Message);
             throw;
         }
     }
@@ -42,7 +42,7 @@ public static class InfrastructureHealthExtensions
     public static async Task CheckSeqConnectionAsync(this WebApplication app)
     {
         using var scope = app.Services.CreateScope();
-        var logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        var _logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
 
         try
         {
@@ -56,16 +56,16 @@ public static class InfrastructureHealthExtensions
 
             if (completedTask == connectTask && tcpClient.Connected)
             {
-                logger.LogInformation("✅ Seq доступен: {Url}", "http://localhost:5341");
+                _logger.LogInformation("✅ Seq доступен: {Url}", "http://localhost:5341");
             }
             else
             {
-                logger.LogWarning("⚠️ Seq недоступен: таймаут подключения. Логи будут писаться только в консоль.");
+                _logger.LogWarning("⚠️ Seq недоступен: таймаут подключения. Логи будут писаться только в консоль.");
             }
         }
         catch (Exception ex)
         {
-            logger.LogWarning(ex, "⚠️ Seq недоступен: {Message}. Логи будут писаться только в консоль.", ex.Message);
+            _logger.LogWarning(ex, "⚠️ Seq недоступен: {Message}. Логи будут писаться только в консоль.", ex.Message);
         }
     }
 }

@@ -61,5 +61,17 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
         return department;
     }
 
+    /// <inheritdoc />
+    public async Task<Department> UpdateAsync(Department department, CancellationToken cancellationToken = default)
+    {
+        _context.Departments.Update(department);
+        await _context.SaveChangesAsync(cancellationToken);
+        return department;
+    }
 
+    public async Task DeleteAsync(Department department, CancellationToken cancellationToken = default)
+    {
+        _context.Departments.Remove(department);
+        await _context.SaveChangesAsync(cancellationToken);
+    }
 }

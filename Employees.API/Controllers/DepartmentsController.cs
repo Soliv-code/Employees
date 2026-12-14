@@ -1,7 +1,6 @@
 ﻿using Employees.API.Filters;
 using Employees.Application;
 using Employees.Application.Common;
-using Employees.Application.Exceptions;
 using Employees.Domain;
 using Employees.Domain.DTOs;
 using Microsoft.AspNetCore.Mvc;
@@ -35,12 +34,19 @@ public class DepartmentsController(IDepartmentRepository _repository, ILogger<De
         var department = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (department == null)
+        {
+            _logger.LogWarning(
+                "⚠️ Попытка получения: Департамент не найден: Id={Id}, RemoteIp={RemoteIp}",
+                id,
+                HttpContext.Connection.RemoteIpAddress);
+
             return NotFound(new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
                 Title = "Department Not Found",
                 Detail = $"Department with id '{id}' does not exist"
             });
+        }
 
         // Маппим Entity в DTO
         var dto = new DepartmentDto(department.Id, department.DeptName);
@@ -94,4 +100,87 @@ public class DepartmentsController(IDepartmentRepository _repository, ILogger<De
         var resultDto = new DepartmentDto(created.Id, created.DeptName);
         return CreatedAtAction(nameof(GetById), new { id = resultDto.Id }, resultDto);
     }
+
+    [HttpPut("{id}")]
+    [TypeFilter(typeof(ValidationLoggingFilter))]
+    public async Task<IActionResult> Update(string id, [FromBody] UpdateDepartmentDto dto, CancellationToken cancellationToken)
+    {
+        // 1. Проверяем, существует ли департамент с таким ID
+        var existingDepartment = await _repository.GetByIdAsync(id, cancellationToken);
+        if (existingDepartment is null)
+        {
+            _logger.LogWarning(
+                "⚠️ Попытка обновления: Департамент не найден: Id={Id}, RemoteIp={RemoteIp}",
+                id,
+                HttpContext.Connection.RemoteIpAddress);
+
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Department Not Found",
+                Detail = $"Department with id '{id}' does not exist"
+            });
+        }
+
+        // 2. Проверяем, не занято ли новое имя ДРУГИМ департаментом
+        var existingByName = await _repository.GetByNameAsync(dto.Name, cancellationToken);
+        if (existingByName is not null && existingByName.Id != id)
+        {
+            _logger.LogWarning(
+                "⚠️ Попытка обновления: имя '{Name}' уже занято другим департаментом. Id={Id}, RemoteIp={RemoteIp}",
+                dto.Name, id, HttpContext.Connection.RemoteIpAddress);
+
+            return Conflict(new ProblemDetails
+            {
+                Status = StatusCodes.Status409Conflict,
+                Title = "Department Name Already Exists",
+                Detail = $"Department with name '{dto.Name}' already exists!"
+            });
+        }
+
+        // 3. Обновляем данные
+        existingDepartment.DeptName = dto.Name;
+        var updated = await _repository.UpdateAsync(existingDepartment, cancellationToken);
+
+        _logger.LogInformation(
+            "✅ Департамент обновлён: Id={Id}, NewName={Name}",
+            updated.Id, updated.DeptName);
+
+        // 4. Возвращаем обновлённый ресурс
+        var resultDto = new DepartmentDto(updated.Id, updated.DeptName);
+        return Ok(resultDto);
+    }
+
+    [HttpDelete("{id}")]
+    public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
+    {
+        // 1. Проверяем, существует ли департамент
+        var existingDepartment = await _repository.GetByIdAsync(id, cancellationToken);
+        if (existingDepartment is null)
+        {
+            _logger.LogWarning(
+                "⚠️ Попытка удаления: Департамент не найден: Id={Id}, RemoteIp={RemoteIp}",
+                id,
+                HttpContext.Connection.RemoteIpAddress);
+
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Department Not Found",
+                Detail = $"Department with id '{id}' does not exist"
+            });
+        }
+
+        // 2. Удаляем
+        await _repository.DeleteAsync(existingDepartment, cancellationToken);
+
+        _logger.LogInformation(
+            "✅ Департамент удалён: Id={Id}, Name={Name}",
+            existingDepartment.Id,
+            existingDepartment.DeptName);
+
+        // 3. Возвращаем 204 No Content (стандарт REST)
+        return NoContent();
+    }
+
 }

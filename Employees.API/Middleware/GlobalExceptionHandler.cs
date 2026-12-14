@@ -4,7 +4,7 @@ using System.Net;
 
 namespace Employees.API.Middleware;
 
-public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IExceptionHandler
+public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> _logger) : IExceptionHandler
 {
     public async ValueTask<bool> TryHandleAsync(
         HttpContext httpContext,
@@ -12,7 +12,7 @@ public class GlobalExceptionHandler(ILogger<GlobalExceptionHandler> logger) : IE
         CancellationToken cancellationToken)
     {
         // 1. Логируем ошибку (сюда потом отлично встанет Serilog)
-        logger.LogError(exception, "Необработанное исключение: {Message}", exception.Message);
+        _logger.LogError(exception, "Необработанное исключение: {Message}", exception.Message);
 
         // 2. Формируем Problem Details (RFC 7807)
         var problemDetails = new ProblemDetails

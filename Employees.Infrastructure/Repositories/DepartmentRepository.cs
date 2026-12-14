@@ -40,4 +40,12 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
             PageSize = query.PageSize
         };
     }
+
+
+    public async Task<Department?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
+        => await _context.Departments.FindAsync([id], cancellationToken);
+
+
+
+
 }

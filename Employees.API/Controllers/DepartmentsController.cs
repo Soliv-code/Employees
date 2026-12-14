@@ -25,4 +25,18 @@ public class DepartmentsController(IDepartmentRepository _repository) : Controll
 
         return Ok(result);
     }
+
+    [HttpGet("{id}")]
+    public async Task<IActionResult> GetById(string id, CancellationToken cancellationToken)
+    {
+        var department = await _repository.GetByIdAsync(id, cancellationToken);
+
+        if (department == null)
+            return NotFound(); // Вернёт стандартный 404
+
+        // Маппим Entity в DTO
+        var dto = new DepartmentDto(department.Id, department.DeptName);
+
+        return Ok(dto);
+    }
 }

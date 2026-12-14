@@ -3,6 +3,8 @@ using Employees.API.Filters;
 using Employees.API.Middleware;
 using Employees.Application;
 using Employees.Infrastructure.Repositories;
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -20,6 +22,10 @@ builder.AddSerilog();
 builder.Services.AddDatabase(builder.Configuration, builder.Environment);
 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
 
+// Отключаем авто-возврат 400 (штатный механизм)
+builder.Services.Configure<ApiBehaviorOptions>(options =>
+    options.SuppressModelStateInvalidFilter = true);
+
 // Регистрируем глобальный фильтр валидации пагинации.
 // Используем AddService (а не Add), т.к. фильтр зависит от ILogger через DI.
 builder.Services.AddControllers(options =>
@@ -29,6 +35,7 @@ builder.Services.AddControllers(options =>
 
 // Регистрируем сам фильтр в DI-контейнере (scoped = один экземпляр на запрос)
 builder.Services.AddScoped<PaginationValidationFilter>();
+builder.Services.AddScoped<ValidationLoggingFilter>();
 
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();

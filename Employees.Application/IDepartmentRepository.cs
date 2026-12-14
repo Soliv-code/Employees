@@ -19,13 +19,30 @@ public interface IDepartmentRepository
     /// <param name="cancellationToken">Токен отмены асинхронной операции.</param>
     /// <returns>Результат пагинации, содержащий список подразделений и метаданные (общее количество, текущая страница, размер страницы, общее число страниц).</returns>
     Task<PagedResult<DepartmentDto>> GetPagedAsync(PaginationQuery query, CancellationToken cancellationToken = default);
-    
+
     /// <summary>
     /// Получение подразделения по Id
     /// </summary>
-    /// <param name="id">Id в формате string</param>
-    /// <param name="cancellationToken"></param>
+    /// <param name="id">Id в формате string.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns></returns>
     Task<Department?> GetByIdAsync(string id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Находит подразделение по названию.
+    /// </summary>
+    /// <param name="deptName">Название подразделения.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Подразделение, если найдено; иначе null.</returns>
+    Task<Department?> GetByNameAsync(string deptName, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Создаёт новое подразделение в базе данных.
+    /// </summary>
+    /// <param name="department">Объект подразделения для создания.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданное подразделение с заполненным идентификатором.</returns>
+    Task<Department> CreateAsync(Department department, CancellationToken cancellationToken = default);
+
 
 }

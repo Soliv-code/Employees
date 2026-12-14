@@ -1,17 +1,20 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
+using Employees.Application.Exceptions;
 using Employees.Domain;
 using Employees.Domain.DTOs;
 using Microsoft.EntityFrameworkCore;
+using Npgsql;
 
 namespace Employees.Infrastructure.Repositories;
 
 public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepository
 {
-
+    /// <inheritdoc />
     public async Task<IEnumerable<DepartmentDto>> GetAllAsync(CancellationToken cancellationToken = default)
         => await _context.Departments.Select(d => new DepartmentDto(d.Id, d.DeptName)).ToListAsync(cancellationToken);
-
+    
+    /// <inheritdoc />
     public async Task<PagedResult<DepartmentDto>> GetPagedAsync(
         PaginationQuery query, 
         CancellationToken cancellationToken = default)
@@ -41,11 +44,22 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
         };
     }
 
-
+    
+    /// <inheritdoc />
     public async Task<Department?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
         => await _context.Departments.FindAsync([id], cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<Department?> GetByNameAsync(string deptName, CancellationToken cancellationToken = default)
+        => await _context.Departments.FirstOrDefaultAsync(d => d.DeptName == deptName, cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<Department> CreateAsync(Department department, CancellationToken cancellationToken = default)
+    {
+        _context.Departments.Add(department);
+        await _context.SaveChangesAsync(cancellationToken);
+        return department;
+    }
 
 
 }

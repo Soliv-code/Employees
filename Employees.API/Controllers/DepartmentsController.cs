@@ -32,11 +32,18 @@ public class DepartmentsController(IDepartmentRepository _repository) : Controll
         var department = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (department == null)
-            return NotFound(); // Вернёт стандартный 404
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Department Not Found",
+                Detail = $"Department with id '{id}' does not exist"
+            });
 
         // Маппим Entity в DTO
         var dto = new DepartmentDto(department.Id, department.DeptName);
 
         return Ok(dto);
     }
+
+
 }

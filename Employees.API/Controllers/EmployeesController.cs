@@ -7,7 +7,9 @@ namespace Employees.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class EmployeesController(IEmployeeRepository _repository) : ControllerBase
+public class EmployeesController(
+    IEmployeeRepository _repository,
+    ILogger<EmployeesController> _logger) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
@@ -26,8 +28,15 @@ public class EmployeesController(IEmployeeRepository _repository) : ControllerBa
     public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
     {
         var employee = await _repository.GetByIdAsync(id, cancellationToken);
-        if(employee is null)
+
+        if (employee is null)
         {
+            // 🔥 Единый шаблон лога для 404
+            _logger.LogWarning(
+                "⚠️ Попытка получения: Сотрудник не найден: Id={Id}, RemoteIp={RemoteIp}",
+                id,
+                HttpContext.Connection.RemoteIpAddress);
+
             return NotFound(new ProblemDetails
             {
                 Status = StatusCodes.Status404NotFound,
@@ -35,15 +44,16 @@ public class EmployeesController(IEmployeeRepository _repository) : ControllerBa
                 Detail = $"Employee with id '{id}' does not exist"
             });
         }
+
         // Маппим Entity в DTO
         var dto = new EmployeeDto(
-            employee.Id, 
+            employee.Id,
             employee.BirthDate,
             employee.FirstName,
             employee.LastName,
             employee.Gender.ToString(),
             employee.HireDate
-            );
+        );
 
         return Ok(dto);
     }

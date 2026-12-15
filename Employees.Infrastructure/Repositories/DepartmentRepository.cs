@@ -1,10 +1,8 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
-using Employees.Application.Exceptions;
 using Employees.Domain;
-using Employees.Domain.DTOs;
+using Employees.Domain.DTOs.Department;
 using Microsoft.EntityFrameworkCore;
-using Npgsql;
 
 namespace Employees.Infrastructure.Repositories;
 
@@ -28,6 +26,7 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
 
         // 3. Получаем срез данных (аналог ORDER BY ... OFFSET @offset FETCH NEXT @pageSize ROWS ONLY)
         var items = await _context.Departments
+            .AsNoTracking()
             .OrderBy(d => d.Id) // ⚠️ ВАЖНО: для пагинации ВСЕГДА нужна явная сортировка!
             .Skip(offset)
             .Take(query.PageSize)

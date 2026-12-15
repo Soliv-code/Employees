@@ -1,6 +1,6 @@
 ﻿using Employees.Application.Common;
 using Employees.Domain;
-using Employees.Domain.DTOs;
+using Employees.Domain.DTOs.Department;
 
 namespace Employees.Application;
 

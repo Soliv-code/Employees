@@ -2,7 +2,7 @@
 using Employees.Application;
 using Employees.Application.Common;
 using Employees.Domain;
-using Employees.Domain.DTOs;
+using Employees.Domain.DTOs.Department;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Employees.API.Controllers;

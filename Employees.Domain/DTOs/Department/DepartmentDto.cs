@@ -1,4 +1,4 @@
-﻿namespace Employees.Domain.DTOs;
+﻿namespace Employees.Domain.DTOs.Department;
 
 public record DepartmentDto(
     string Id,   // В БД это "d001" (bpchar)

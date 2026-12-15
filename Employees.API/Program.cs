@@ -20,7 +20,10 @@ builder.AddSerilog();
 // РЕГИСТРАЦИЯ ЗАВИСИМОСТЕЙ (DI)
 // ========================================================
 builder.Services.AddDatabase(builder.Configuration, builder.Environment);
+// Подразделения:
 builder.Services.AddScoped<IDepartmentRepository, DepartmentRepository>();
+// Сотрудники:
+builder.Services.AddScoped<IEmployeeRepository, EmployeeRepository>();
 
 // Отключаем авто-возврат 400 (штатный механизм)
 builder.Services.Configure<ApiBehaviorOptions>(options =>

@@ -1,4 +1,5 @@
-﻿namespace Employees.Domain;
+﻿
+namespace Employees.Domain;
 
 public enum EmployeeGender
 {

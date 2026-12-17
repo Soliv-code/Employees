@@ -44,14 +44,50 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
         };
     }
 
-    /*
-         public async Task<Department?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
-        => await _context.Departments.FindAsync([id], cancellationToken);
-     
-     */
-
     /// <inheritdoc />
     public async Task<Employee?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
         => await _context.Employees.FindAsync([id], cancellationToken);
 
+    /// <inheritdoc />
+    public async Task<Employee> CreateAsync(Employee employee, CancellationToken cancellationToken = default)
+    {
+        _context.Employees.Add(employee);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return employee;
+    }
+
+    /// <inheritdoc />
+    public async Task<Employee?> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default)
+    {
+        var existing = await _context.Employees.FindAsync([id], cancellationToken);
+
+        if (existing is null)
+            return null;
+
+        // Обновляем поля
+        existing.BirthDate = employee.BirthDate;
+        existing.FirstName = employee.FirstName;
+        existing.LastName = employee.LastName;
+        existing.Gender = employee.Gender;
+        existing.HireDate = employee.HireDate;
+
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return existing;
+    }
+
+    /// <inheritdoc />
+    public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var employee = await _context.Employees.FindAsync([id], cancellationToken);
+
+        if (employee is null)
+            return false;
+
+        _context.Employees.Remove(employee);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
 }

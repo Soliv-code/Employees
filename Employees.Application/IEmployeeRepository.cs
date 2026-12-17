@@ -21,4 +21,20 @@ public interface IEmployeeRepository
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns></returns>
     Task<Employee?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Создание нового сотрудника
+    /// </summary>
+    Task<Employee> CreateAsync(Employee employee, CancellationToken cancellationToken = default);
+
+
+    /// <summary>
+    /// Обновление существующего сотрудника
+    /// </summary>
+    Task<Employee?> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Удаление сотрудника по Id
+    /// </summary>
+    Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
 }

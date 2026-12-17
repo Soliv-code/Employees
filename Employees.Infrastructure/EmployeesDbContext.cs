@@ -71,10 +71,12 @@ public class EmployeesDbContext : DbContext
                   .HasColumnType("varchar")
                   .HasMaxLength(16);
 
+            // 🔥 ИСПРАВЛЕНО: Убрали .HasConversion<string>()
+            // Именно он заставлял EF Core отправлять значение как TEXT, 
+            // а не как employee_gender. Теперь Npgsql сам работает с enum напрямую.
             entity.Property(e => e.Gender)
                   .HasColumnName("gender")
-                  .HasColumnType("employee_gender")
-                  .HasConversion<string>(); // Маппим enum в строку ('M' или 'F')
+                  .HasColumnType("employee_gender");
 
             entity.Property(e => e.HireDate)
                   .HasColumnName("hire_date")

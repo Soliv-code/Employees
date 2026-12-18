@@ -2,6 +2,9 @@
 
 public class Title
 {
+    // Константа для активной (незакрытой) должности
+    public static readonly DateOnly ActiveToDate = new(9999, 1, 1);
+
     public long EmployeeId { get; set; }
 
     public string TitleName { get; set; } = null!;

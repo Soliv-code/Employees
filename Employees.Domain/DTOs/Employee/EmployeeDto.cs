@@ -9,5 +9,6 @@ public record EmployeeDto(
     string FirstName,
     string LastName,
     string Gender, // "M" или "F"
-    DateOnly HireDate
+    DateOnly HireDate,
+    string? CurrentTitle
 );

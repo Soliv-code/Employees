@@ -1,4 +1,6 @@
-﻿namespace Employees.Domain;
+﻿using System.Text.Json.Serialization;
+
+namespace Employees.Domain;
 
 public class Employee
 {
@@ -6,6 +8,12 @@ public class Employee
     public DateOnly BirthDate { get; set; }
     public string FirstName { get; set; } = null!;
     public string LastName { get; set; } = null!;
+    [JsonConverter(typeof(JsonStringEnumConverter))]
     public EmployeeGender Gender { get; set; }
     public DateOnly HireDate { get; set; }
+
+    // Навигационное свойство для Title (Должность)
+    public virtual ICollection<Title> Titles { get; set; } = new List<Title>();
+    // Навигационное свойство для Salary (Запрплатка)
+    public virtual ICollection<Salary> Salaries { get; set; } = new List<Salary>();
 }

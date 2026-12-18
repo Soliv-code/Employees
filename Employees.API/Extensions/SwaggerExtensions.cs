@@ -1,4 +1,5 @@
-﻿using Microsoft.OpenApi;
+﻿using Employees.API.Swagger;
+using Microsoft.OpenApi;
 
 namespace Employees.API.Extensions;
 
@@ -18,6 +19,8 @@ public static class SwaggerExtensions
                 Version = "v1",
                 Description = "API для управления сотрудниками и подразделениями"
             });
+            // Пересобираем порядок секций в самом JSON
+            c.DocumentFilter<TagOrderDocumentFilter>();
         });
 
         return services;
@@ -31,7 +34,13 @@ public static class SwaggerExtensions
         if (app.Environment.IsDevelopment())
         {
             app.UseSwagger();
-            app.UseSwaggerUI();
+            app.UseSwaggerUI(options =>
+            {
+                // 🔥 ГЛАВНЫЙ ФИКС: 'none' = не сортировать секции алфавитом,
+                // уважать порядок из swaggerDoc.Tags (который задал DocumentFilter).
+                // Без этой строки UI всё равно пересортирует по алфавиту.
+                options.ConfigObject.AdditionalItems["tagsSorter"] = "none";
+            });
         }
 
         return app;

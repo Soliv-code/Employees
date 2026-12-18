@@ -3,17 +3,15 @@ using Microsoft.EntityFrameworkCore;
 
 namespace Employees.Infrastructure;
 
-public class EmployeesDbContext : DbContext
+public class EmployeesDbContext(DbContextOptions options) : DbContext(options)
 {
-    public EmployeesDbContext(DbContextOptions options) : base(options)
-    {
-    }
-
-    // Работаем с Entity, а не с DTO! DTO будут на уровне репозитория.
     public DbSet<Department> Departments { get; set; } = null!;
 
-    // 🔥 ДОБАВЛЕНО: DbSet для Employee
     public DbSet<Employee> Employees { get; set; } = null!;
+
+    public DbSet<Title> Titles { get; set; } = null!;
+
+    public DbSet<Salary> Salaries { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -23,7 +21,7 @@ public class EmployeesDbContext : DbContext
         modelBuilder.HasPostgresEnum<EmployeeGender>("employees", "employee_gender");
 
         // ==========================================
-        // Конфигурация Department (без изменений)
+        // Конфигурация Department
         // ==========================================
         modelBuilder.Entity<Department>(entity =>
         {
@@ -42,45 +40,75 @@ public class EmployeesDbContext : DbContext
         });
 
         // ==========================================
-        // 🔥 ДОБАВЛЕНО: Конфигурация Employee
+        // Конфигурация Employee
         // ==========================================
         modelBuilder.Entity<Employee>(entity =>
         {
             // 1. Имя таблицы и схема
             entity.ToTable("employee", "employees");
-
-            // 2. Первичный ключ
             entity.HasKey(e => e.Id);
 
-            // 3. Маппинг полей в точном соответствии с DDL
-            entity.Property(e => e.Id)
-                  .HasColumnName("id")
-                  .HasColumnType("int8"); // int8 в БД = long в C#
+            entity.Property(e => e.Id).HasColumnName("id").HasColumnType("int8");
+            entity.Property(e => e.BirthDate).HasColumnName("birth_date").HasColumnType("date");
+            entity.Property(e => e.FirstName).HasColumnName("first_name").HasColumnType("varchar").HasMaxLength(14);
+            entity.Property(e => e.LastName).HasColumnName("last_name").HasColumnType("varchar").HasMaxLength(16);
+            entity.Property(e => e.Gender).HasColumnName("gender").HasColumnType("employee_gender");
+            entity.Property(e => e.HireDate).HasColumnName("hire_date").HasColumnType("date");
+        });
 
-            entity.Property(e => e.BirthDate)
-                  .HasColumnName("birth_date")
+        // ==========================================
+        // Конфигурация Title (Темпоральная таблица)
+        // ==========================================
+        modelBuilder.Entity<Title>(entity =>
+        {
+            entity.ToTable("title", "employees");
+
+            // Составной первичный ключ
+            entity.HasKey(e => new { e.EmployeeId, e.TitleName, e.FromDate });
+
+            entity.Property(e => e.EmployeeId)
+                  .HasColumnName("employee_id")
+                  .HasColumnType("int8");
+
+            // 🔥 Маппинг TitleName на колонку "title" в БД
+            entity.Property(e => e.TitleName)
+                  .HasColumnName("title")
+                  .HasColumnType("varchar")
+                  .HasMaxLength(50);
+
+            entity.Property(e => e.FromDate)
+                  .HasColumnName("from_date")
                   .HasColumnType("date");
 
-            entity.Property(e => e.FirstName)
-                  .HasColumnName("first_name")
-                  .HasColumnType("varchar")
-                  .HasMaxLength(14);
-
-            entity.Property(e => e.LastName)
-                  .HasColumnName("last_name")
-                  .HasColumnType("varchar")
-                  .HasMaxLength(16);
-
-            // 🔥 ИСПРАВЛЕНО: Убрали .HasConversion<string>()
-            // Именно он заставлял EF Core отправлять значение как TEXT, 
-            // а не как employee_gender. Теперь Npgsql сам работает с enum напрямую.
-            entity.Property(e => e.Gender)
-                  .HasColumnName("gender")
-                  .HasColumnType("employee_gender");
-
-            entity.Property(e => e.HireDate)
-                  .HasColumnName("hire_date")
+            entity.Property(e => e.ToDate)
+                  .HasColumnName("to_date")
                   .HasColumnType("date");
+
+            // Связь с Employee
+            entity.HasOne(d => d.Employee)
+                  .WithMany(p => p.Titles)
+                  .HasForeignKey(d => d.EmployeeId)
+                  .HasConstraintName("titles_ibfk_1");
+        });
+
+        // ==========================================
+        // Конфигурация Salary
+        // ==========================================
+        modelBuilder.Entity<Salary>(entity =>
+        {
+            entity.ToTable("salary", "employees");
+            entity.HasKey(e => new { e.EmployeeId, e.FromDate });
+
+            entity.Property(e => e.EmployeeId).HasColumnName("employee_id").HasColumnType("int8");
+            entity.Property(e => e.Amount).HasColumnName("amount").HasColumnType("int8");
+            entity.Property(e => e.FromDate).HasColumnName("from_date").HasColumnType("date");
+            entity.Property(e => e.ToDate).HasColumnName("to_date").HasColumnType("date"); // NOT NULL handled by C# type
+
+            entity.HasOne(d => d.Employee)
+                  .WithMany(p => p.Salaries)
+                  .HasForeignKey(d => d.EmployeeId)
+                  .HasConstraintName("salaries_ibfk_1");
         });
     }
+
 }

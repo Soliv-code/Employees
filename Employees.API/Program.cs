@@ -70,8 +70,8 @@ await app.CheckDatabaseConnectionAsync();  // Критично — падаем 
 await app.CheckSeqConnectionAsync();       // Не критично — только warning
 
 
-// HEALTH CHECKS ENDPOINT
-app.MapHealthChecks("/health");
+// HEALTH CHECKS ENDPOINT || Раскоментируем когда будет инфраструктура!
+// app.MapHealthChecks("/health");
 
 
 app.Run();

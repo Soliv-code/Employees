@@ -4,7 +4,6 @@ using Employees.API.Middleware;
 using Employees.Application;
 using Employees.Infrastructure.Repositories;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.Mvc.Infrastructure;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -44,6 +43,15 @@ builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
+// HEALTH CHECKS (по официальной документации .NET 11)
+builder.Services.AddHealthChecks()
+    .AddNpgSql(
+        connectionString: builder.Configuration.GetConnectionString("DefaultConnection")
+                          ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
+        name: "PostgreSQL",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded
+    );
+
 // ========================================================
 // HTTP-PIPELINE
 // ========================================================
@@ -60,5 +68,10 @@ app.MapControllers();
 // ========================================================
 await app.CheckDatabaseConnectionAsync();  // Критично — падаем при ошибке
 await app.CheckSeqConnectionAsync();       // Не критично — только warning
+
+
+// HEALTH CHECKS ENDPOINT
+app.MapHealthChecks("/health");
+
 
 app.Run();

@@ -26,6 +26,8 @@ public static class SwaggerExtensions
         return services;
     }
 
+   
+
     /// <summary>
     /// Подключает Swagger UI (только для Development)
     /// </summary>

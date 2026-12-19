@@ -4,6 +4,7 @@
   </Folder>
   <Folder Name="/Docs/">
     <File Path="README.md" />
+    <File Path="Roadmap.md" />
   </Folder>
   <Folder Name="/Git/">
     <File Path=".gitattributes" />

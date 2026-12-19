@@ -13,7 +13,9 @@ public class Employee
     public DateOnly HireDate { get; set; }
 
     // Навигационное свойство для Title (Должность)
-    public virtual ICollection<Title> Titles { get; set; } = new List<Title>();
+    public virtual ICollection<Title> Titles { get; set; } = [];
     // Навигационное свойство для Salary (Запрплатка)
-    public virtual ICollection<Salary> Salaries { get; set; } = new List<Salary>();
+    public virtual ICollection<Salary> Salaries { get; set; } = [];
+    public virtual ICollection<DepartmentEmployee> DepartmentEmployees { get; set; } = [];
+    public virtual ICollection<DepartmentManager> DepartmentManagers { get; set; } = [];
 }

@@ -1,6 +1,7 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
 using Employees.Domain;
+using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
 using Employees.Domain.DTOs.Title;
@@ -517,6 +518,172 @@ public class EmployeesController(
 
         _logger.LogInformation("🗑️ Зарплата закрыта: EmployeeId={EmployeeId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
+
+        return NoContent();
+    }
+
+    // ==========================================
+    // DepartmentEmployee (CRUD)
+    // ==========================================
+    [HttpGet("{employeeId}/departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(List<DepartmentEmployeeDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDepartmentEmployees(long employeeId, CancellationToken cancellationToken)
+    {
+        var result = await _repository.GetDepartmentEmployeesAsync(employeeId, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("{employeeId}/departments/current")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCurrentDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
+    {
+        var result = await _repository.GetCurrentDepartmentEmployeeAsync(employeeId, cancellationToken);
+        if (result is null)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = "Current Department Assignment Not Found" });
+        }
+        return Ok(result);
+    }
+
+    [HttpPost("{employeeId}/departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> AssignDepartmentEmployee(long employeeId, [FromBody] CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
+
+        var employee = await _repository.GetByIdAsync(employeeId, cancellationToken);
+        if (employee is null) return NotFound(new ProblemDetails { Status = 404, Title = "Employee Not Found" });
+
+        var result = await _repository.AssignDepartmentEmployeeAsync(employeeId, dto, cancellationToken);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var resultDto = new DepartmentEmployeeDto(result.EmployeeId, result.DepartmentId, result.FromDate, result.ToDate, result.ToDate == DepartmentEmployee.ActiveToDate || result.ToDate >= today);
+
+        _logger.LogInformation("✅ Назначен департамент: EmployeeId={EmployeeId}, DepartmentId={DepartmentId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
+            employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
+
+        return CreatedAtAction(nameof(GetDepartmentEmployees), new { employeeId }, resultDto);
+    }
+
+    [HttpPut("{employeeId}/departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateDepartmentEmployee(long employeeId, [FromBody] UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
+
+        var result = await _repository.UpdateDepartmentEmployeeAsync(employeeId, dto, cancellationToken);
+        if (result is null) return NotFound(new ProblemDetails { Status = 404, Title = "Department Assignment Not Found" });
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var resultDto = new DepartmentEmployeeDto(result.EmployeeId, result.DepartmentId, result.FromDate, result.ToDate, result.ToDate == DepartmentEmployee.ActiveToDate || result.ToDate >= today);
+
+        _logger.LogInformation("✏️ Департамент обновлён: EmployeeId={EmployeeId}, NewDepartmentId={DepartmentId}, RemoteIp={RemoteIp}",
+            employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
+
+        return Ok(resultDto);
+    }
+
+    [HttpDelete("{employeeId}/departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CloseDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
+    {
+        var closed = await _repository.CloseDepartmentEmployeeAsync(employeeId, cancellationToken);
+        if (!closed) return NotFound(new ProblemDetails { Status = 404, Title = "Department Assignment Not Found or Already Closed" });
+
+        _logger.LogInformation("🗑️ Департамент закрыт: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
+            employeeId, HttpContext.Connection.RemoteIpAddress);
+
+        return NoContent();
+    }
+
+    // ==========================================
+    // DepartmentManager (CRUD)
+    // ==========================================
+    [HttpGet("{employeeId}/managed-departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(List<DepartmentManagerDto>), StatusCodes.Status200OK)]
+    public async Task<IActionResult> GetDepartmentManagers(long employeeId, CancellationToken cancellationToken)
+    {
+        var result = await _repository.GetDepartmentManagersAsync(employeeId, cancellationToken);
+        return Ok(result);
+    }
+
+    [HttpGet("{employeeId}/managed-departments/current")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> GetCurrentDepartmentManager(long employeeId, CancellationToken cancellationToken)
+    {
+        var result = await _repository.GetCurrentDepartmentManagerAsync(employeeId, cancellationToken);
+        if (result is null)
+        {
+            return NotFound(new ProblemDetails { Status = 404, Title = "Current Manager Assignment Not Found" });
+        }
+        return Ok(result);
+    }
+
+    [HttpPost("{employeeId}/managed-departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> AssignDepartmentManager(long employeeId, [FromBody] CreateDepartmentManagerDto dto, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
+
+        var employee = await _repository.GetByIdAsync(employeeId, cancellationToken);
+        if (employee is null) return NotFound(new ProblemDetails { Status = 404, Title = "Employee Not Found" });
+
+        var result = await _repository.AssignDepartmentManagerAsync(employeeId, dto, cancellationToken);
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var resultDto = new DepartmentManagerDto(result.EmployeeId, result.DepartmentId, result.FromDate, result.ToDate, result.ToDate == DepartmentManager.ActiveToDate || result.ToDate >= today);
+
+        _logger.LogInformation("✅ Назначен менеджером департамента: EmployeeId={EmployeeId}, DepartmentId={DepartmentId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
+            employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
+
+        return CreatedAtAction(nameof(GetDepartmentManagers), new { employeeId }, resultDto);
+    }
+
+    [HttpPut("{employeeId}/managed-departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> UpdateDepartmentManager(long employeeId, [FromBody] UpdateDepartmentManagerDto dto, CancellationToken cancellationToken)
+    {
+        if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
+
+        var result = await _repository.UpdateDepartmentManagerAsync(employeeId, dto, cancellationToken);
+        if (result is null) return NotFound(new ProblemDetails { Status = 404, Title = "Manager Assignment Not Found" });
+
+        var today = DateOnly.FromDateTime(DateTime.Now);
+        var resultDto = new DepartmentManagerDto(result.EmployeeId, result.DepartmentId, result.FromDate, result.ToDate, result.ToDate == DepartmentManager.ActiveToDate || result.ToDate >= today);
+
+        _logger.LogInformation("✏️ Менеджер департамента обновлён: EmployeeId={EmployeeId}, NewDepartmentId={DepartmentId}, RemoteIp={RemoteIp}",
+            employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
+
+        return Ok(resultDto);
+    }
+
+    [HttpDelete("{employeeId}/managed-departments")]
+    [Tags("Departments")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    public async Task<IActionResult> CloseDepartmentManager(long employeeId, CancellationToken cancellationToken)
+    {
+        var closed = await _repository.CloseDepartmentManagerAsync(employeeId, cancellationToken);
+        if (!closed) return NotFound(new ProblemDetails { Status = 404, Title = "Manager Assignment Not Found or Already Closed" });
+
+        _logger.LogInformation("🗑️ Менеджер департамента закрыт: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
+            employeeId, HttpContext.Connection.RemoteIpAddress);
 
         return NoContent();
     }

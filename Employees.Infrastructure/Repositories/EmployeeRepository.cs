@@ -485,7 +485,10 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
     {
         var dm = await _context.DepartmentManagers
             .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentManager.ActiveToDate, cancellationToken);
+            .FirstOrDefaultAsync(x => 
+            x.EmployeeId == employeeId && 
+            x.ToDate == DepartmentManager.ActiveToDate, 
+            cancellationToken);
 
         if (dm == null) return null;
 

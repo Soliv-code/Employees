@@ -15,6 +15,9 @@ public class TagOrderDocumentFilter : IDocumentFilter
         "Titles",
         "Salaries",
         "Departments",
+        "EmployeeDepartments",
+        "DepartmentManagers"//,
+        //"Health" на будущее
     };
 
     public void Apply(OpenApiDocument swaggerDoc, DocumentFilterContext context)

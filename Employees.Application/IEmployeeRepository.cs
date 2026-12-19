@@ -10,9 +10,9 @@ namespace Employees.Application;
 public interface IEmployeeRepository
 {
 
-    // ==========================================
+    // =================================================================================
     // Методы для управления сотруднками (Employee)
-    // ==========================================
+    // =================================================================================
 
     /// <summary>
     /// Получение списка сотрудников с пагинацией.
@@ -46,10 +46,10 @@ public interface IEmployeeRepository
     /// </summary>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
 
-    // ==========================================
+    // =================================================================================
     // Методы для управления должностями (Title)
-    // ==========================================
-    
+    // =================================================================================
+
     /// <summary>
     /// Получить всю историю должностей сотрудника.
     /// </summary>
@@ -78,9 +78,9 @@ public interface IEmployeeRepository
     /// </summary>
     Task<bool> CloseTitleAsync(long employeeId, DateOnly fromDate, CancellationToken cancellationToken = default);
 
-    // ==========================================
+    // =================================================================================
     // Методы для управления зарплатой (Salary)
-    // ==========================================
+    // =================================================================================
 
     /// <summary>
     /// Получить всю историю зарплат сотрудника, отсортированную от новой к старой.
@@ -130,22 +130,160 @@ public interface IEmployeeRepository
     /// <returns>true если запись была закрыта, false если не найдена или уже закрыта.</returns>
     Task<bool> CloseSalaryAsync(long employeeId, DateOnly fromDate, CancellationToken cancellationToken = default);
 
-    // ====================================================
-    // Методы для управления связями (DepartmentEmployee)
-    // ====================================================
+    // =================================================================================
+    // Методы для управления связями сотрудника с департаментами (DepartmentEmployee)
+    // =================================================================================
+
+    /// <summary>
+    /// Получает полную историю назначений сотрудника в департаменты, отсортированную от новых к старым.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Список <see cref="DepartmentEmployeeDto"/> со всеми назначениями сотрудника.</returns>
+    /// <remarks>
+    /// Возвращает как активные, так и архивные записи. 
+    /// Активные записи имеют <c>ToDate = 9999-01-01</c> и <c>IsActive = true</c>.
+    /// </remarks>
     Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(long employeeId, CancellationToken cancellationToken = default);
+    
+    /// <summary>
+    /// Получает текущее активное назначение сотрудника в департамент.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// Текущее назначение в виде <see cref="DepartmentEmployeeDto"/>, 
+    /// или <c>null</c>, если сотрудник не назначен ни в один департамент.
+    /// </returns>
+    /// <remarks>
+    /// Активное назначение определяется по <c>ToDate = DepartmentEmployee.ActiveToDate (9999-01-01)</c>.
+    /// У сотрудника может быть только одно активное назначение одновременно.
+    /// </remarks>
     Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Назначает сотрудника в новый департамент. Автоматически закрывает предыдущее активное назначение.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="dto">DTO с данными назначения: <see cref="CreateDepartmentEmployeeDto.DepartmentId"/> и <see cref="CreateDepartmentEmployeeDto.FromDate"/>.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданная запись <see cref="DepartmentEmployee"/> с установленным <c>ToDate = ActiveToDate</c>.</returns>
+    /// <remarks>
+    /// Если у сотрудника уже есть активное назначение (ToDate = 9999-01-01), оно будет закрыто:
+    /// <c>ToDate</c> предыдущей записи устанавливается в <c>FromDate - 1 день</c>.
+    /// Это обеспечивает непрерывность истории без пересечений.
+    /// </remarks>
     Task<DepartmentEmployee> AssignDepartmentEmployeeAsync(long employeeId, CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Обновляет текущее активное назначение сотрудника в департамент.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="dto">DTO с новыми данными: <see cref="UpdateDepartmentEmployeeDto.DepartmentId"/> и опциональный <see cref="UpdateDepartmentEmployeeDto.ToDate"/>.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// Обновлённая запись <see cref="DepartmentEmployee"/>, 
+    /// или <c>null</c>, если активное назначение не найдено.
+    /// </returns>
+    /// <remarks>
+    /// Поскольку составной PK <c>(EmployeeId, DepartmentId)</c> не включает <c>FromDate</c>, 
+    /// обновление выполняется напрямую через UPDATE, без DELETE+INSERT.
+    /// Если <c>ToDate</c> передан в DTO — запись будет закрыта на указанную дату.
+    /// </remarks>
     Task<DepartmentEmployee?> UpdateDepartmentEmployeeAsync(long employeeId, UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Закрывает текущее активное назначение сотрудника в департамент (мягкое удаление).
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// <c>true</c>, если назначение было успешно закрыто; 
+    /// <c>false</c>, если активное назначение не найдено или уже закрыто.
+    /// </returns>
+    /// <remarks>
+    /// Устанавливает <c>ToDate = текущая дата</c> для активной записи.
+    /// Запись сохраняется в истории для аудита и отчётности.
+    /// </remarks>
     Task<bool> CloseDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default);
 
-    // ===================================================
-    // Методы для управления связями (DepartmentManager)
-    // ===================================================
+    // =================================================================================
+    // Методы для управления назначениями менеджеров департаментов (DepartmentManager)
+    // =================================================================================
+
+    /// <summary>
+    /// Получает полную историю назначений сотрудника на роль менеджера департаментов, отсортированную от новых к старым.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Список <see cref="DepartmentManagerDto"/> со всеми назначениями менеджера.</returns>
+    /// <remarks>
+    /// Возвращает как активные, так и архивные записи. 
+    /// Отдельная таблица <c>department_manager</c> используется потому, что роль менеджера 
+    /// имеет семантическое отличие от обычного сотрудника (права, обязанности, отчётность).
+    /// </remarks>
     Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(long employeeId, CancellationToken cancellationToken = default);
+    
+    /// <summary>
+    /// Получает текущее активное назначение сотрудника на роль менеджера департамента.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// Текущее назначение в виде <see cref="DepartmentManagerDto"/>, 
+    /// или <c>null</c>, если сотрудник не является менеджером ни одного департамента.
+    /// </returns>
+    /// <remarks>
+    /// Активное назначение определяется по <c>ToDate = DepartmentManager.ActiveToDate (9999-01-01)</c>.
+    /// Сотрудник может одновременно быть менеджером только одного департамента (бизнес-ограничение).
+    /// </remarks>
     Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Назначает сотрудника на роль менеджера департамента. Автоматически закрывает предыдущее активное назначение.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="dto">DTO с данными назначения: <see cref="CreateDepartmentManagerDto.DepartmentId"/> и <see cref="CreateDepartmentManagerDto.FromDate"/>.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>Созданная запись <see cref="DepartmentManager"/> с установленным <c>ToDate = ActiveToDate</c>.</returns>
+    /// <remarks>
+    /// Если у сотрудника уже есть активное назначение менеджера, оно будет закрыто:
+    /// <c>ToDate</c> предыдущей записи устанавливается в <c>FromDate - 1 день</c>.
+    /// Это обеспечивает непрерывность истории без пересечений.
+    /// </remarks>
     Task<DepartmentManager> AssignDepartmentManagerAsync(long employeeId, CreateDepartmentManagerDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Обновляет текущее активное назначение сотрудника на роль менеджера департамента.
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="dto">DTO с новыми данными: <see cref="UpdateDepartmentManagerDto.DepartmentId"/> и опциональный <see cref="UpdateDepartmentManagerDto.ToDate"/>.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// Обновлённая запись <see cref="DepartmentManager"/>, 
+    /// или <c>null</c>, если активное назначение не найдено.
+    /// </returns>
+    /// <remarks>
+    /// Поскольку составной PK <c>(EmployeeId, DepartmentId)</c> не включает <c>FromDate</c>, 
+    /// обновление выполняется напрямую через UPDATE, без DELETE+INSERT.
+    /// Если <c>ToDate</c> передан в DTO — запись будет закрыта на указанную дату.
+    /// </remarks>
     Task<DepartmentManager?> UpdateDepartmentManagerAsync(long employeeId, UpdateDepartmentManagerDto dto, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Закрывает текущее активное назначение сотрудника на роль менеджера департамента (мягкое удаление).
+    /// </summary>
+    /// <param name="employeeId">Идентификатор сотрудника.</param>
+    /// <param name="cancellationToken">Токен отмены операции.</param>
+    /// <returns>
+    /// <c>true</c>, если назначение было успешно закрыто; 
+    /// <c>false</c>, если активное назначение не найдено или уже закрыто.
+    /// </returns>
+    /// <remarks>
+    /// Устанавливает <c>ToDate = текущая дата</c> для активной записи.
+    /// Запись сохраняется в истории для аудита и отчётности.
+    /// Используется при снятии сотрудника с руководящей должности.
+    /// </remarks>
     Task<bool> CloseDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default);
 
 }

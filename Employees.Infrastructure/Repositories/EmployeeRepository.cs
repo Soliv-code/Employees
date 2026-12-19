@@ -42,6 +42,9 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
                 e.HireDate,
                 e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
                     .Select(t => t.TitleName)
+                    .FirstOrDefault(),
+                e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                    .Select(s => s.Amount)
                     .FirstOrDefault()
                 )).ToListAsync(cancellationToken);
 
@@ -70,6 +73,9 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
                 e.HireDate,
                 e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
                         .Select(t => t.TitleName)
+                        .FirstOrDefault(),
+                e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                        .Select(s => s.Amount)
                         .FirstOrDefault()
             ))
             .FirstOrDefaultAsync(cancellationToken);

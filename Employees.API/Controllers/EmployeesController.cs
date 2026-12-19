@@ -526,7 +526,7 @@ public class EmployeesController(
     // DepartmentEmployee (CRUD)
     // ==========================================
     [HttpGet("{employeeId}/departments")]
-    [Tags("Departments")]
+    [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(List<DepartmentEmployeeDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDepartmentEmployees(long employeeId, CancellationToken cancellationToken)
     {
@@ -535,7 +535,7 @@ public class EmployeesController(
     }
 
     [HttpGet("{employeeId}/departments/current")]
-    [Tags("Departments")]
+    [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCurrentDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
@@ -549,7 +549,7 @@ public class EmployeesController(
     }
 
     [HttpPost("{employeeId}/departments")]
-    [Tags("Departments")]
+    [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> AssignDepartmentEmployee(long employeeId, [FromBody] CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
@@ -570,7 +570,7 @@ public class EmployeesController(
     }
 
     [HttpPut("{employeeId}/departments")]
-    [Tags("Departments")]
+    [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -591,7 +591,7 @@ public class EmployeesController(
     }
 
     [HttpDelete("{employeeId}/departments")]
-    [Tags("Departments")]
+    [Tags("EmployeeDepartments")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CloseDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
@@ -609,7 +609,7 @@ public class EmployeesController(
     // DepartmentManager (CRUD)
     // ==========================================
     [HttpGet("{employeeId}/managed-departments")]
-    [Tags("Departments")]
+    [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(List<DepartmentManagerDto>), StatusCodes.Status200OK)]
     public async Task<IActionResult> GetDepartmentManagers(long employeeId, CancellationToken cancellationToken)
     {
@@ -618,7 +618,7 @@ public class EmployeesController(
     }
 
     [HttpGet("{employeeId}/managed-departments/current")]
-    [Tags("Departments")]
+    [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> GetCurrentDepartmentManager(long employeeId, CancellationToken cancellationToken)
@@ -632,7 +632,7 @@ public class EmployeesController(
     }
 
     [HttpPost("{employeeId}/managed-departments")]
-    [Tags("Departments")]
+    [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     public async Task<IActionResult> AssignDepartmentManager(long employeeId, [FromBody] CreateDepartmentManagerDto dto, CancellationToken cancellationToken)
@@ -653,7 +653,7 @@ public class EmployeesController(
     }
 
     [HttpPut("{employeeId}/managed-departments")]
-    [Tags("Departments")]
+    [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -674,7 +674,7 @@ public class EmployeesController(
     }
 
     [HttpDelete("{employeeId}/managed-departments")]
-    [Tags("Departments")]
+    [Tags("DepartmentManagers")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
     public async Task<IActionResult> CloseDepartmentManager(long employeeId, CancellationToken cancellationToken)

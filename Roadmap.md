@@ -1,269 +1,277 @@
-# 🗺️ Employees API - Development Roadmap
+# 🗺️ Employees API - Дорожная карта разработки
 
-## 📋 Project Overview
+## 📋 Обзор проекта
 
-**Employees API** is a modern RESTful API for managing employee data, departments, titles, and salaries with temporal (historical) data tracking. Built with .NET 10, PostgreSQL 17, and Clean Architecture principles.
+**Employees API** — это современный RESTful API для управления данными сотрудников, подразделений, должностей и зарплат с отслеживанием исторических (темпоральных) изменений. Построен на .NET 11, PostgreSQL 17 и принципах Clean Architecture.
 
-**Goal:** Create a production-ready, enterprise-grade API that demonstrates advanced backend development skills including temporal data management, structured logging, and modern C# features.
-
----
-
-## 🚀 Development Phases
-
-### Phase 1: Core Functionality ✅ (Current Sprint)
-
-**Status:** 80% Complete
-
-- [x] **Department CRUD** - Basic CRUD operations for departments
-- [x] **Employee CRUD** - Full CRUD with pagination and structured logging
-  - Added `CurrentTitle` field via scalar subquery (no N+1 problem)
-  - Returns full resource representation after Create/Update
-- [x] **Title Temporal CRUD** - Historical title management
-  - Composite primary key: `(EmployeeId, TitleName, FromDate)`
-  - Soft delete via `ToDate` field (archive pattern)
-  - **Reactivation feature:** Prevents duplicates when re-assigning same title
-  - `UpdateTitleAsync` intentionally omitted (TitleName in PK requires DELETE+INSERT, fully covered by `AssignTitleAsync`)
-- [x] **Salary Temporal CRUD** - Historical salary management
-  - Composite primary key: `(EmployeeId, FromDate)`
-  - `Amount` NOT in PK → supports direct `UPDATE` (unlike Title)
-  - Soft delete via `ToDate` field
-- [ ] **DepartmentEmployee** - Employee-department assignments with history
-- [ ] **DepartmentManager** - Manager assignments with history
-
-**Key Architectural Decisions:**
-- **Temporal Data Pattern:** Instead of hard deletes, we archive records with `ToDate` to preserve full history
-- **Reactivation Logic:** Prevents duplicate records when operator accidentally closes and re-opens same title
-- **Scalar Subquery for CurrentTitle:** Avoids N+1 problem while keeping API response rich
-- **No UPDATE for Title:** TitleName is part of composite PK, so UPDATE requires DELETE+INSERT. We use `AssignTitleAsync` which handles this elegantly
+**Цель:** Создать production-ready API корпоративного уровня, демонстрирующее продвинутые навыки backend-разработки, включая управление темпоральными данными, структурированное логирование и современные возможности C#.
 
 ---
 
-### Phase 2: Enterprise Polish & Modern C# 🎯
+## 🚀 Этапы разработки
 
-**Status:** Planned
+### Фаза 1: Базовый функционал ✅ (ЗАВЕРШЕНО)
 
-- [ ] **Result<T, E> Pattern** - Type-safe error handling
-  - Replace `ProblemDetails` strings with typed `Error` objects
-  - Controller becomes thin mapper: `Result → IActionResult`
-- [ ] **Union Types (C# 13 / .NET 11)** - Native discriminated unions
-  - Replace `abstract record` with native `T | Error` syntax
-  - Compile-time exhaustive pattern matching
-- [ ] **ErrorCodes** - Centralized error constants
-  - Replace magic strings with `ErrorCodes.EmployeeNotFound`
-  - Stable contract for frontend (i18n-ready)
-- [ ] **Global Exception Middleware** - Clean controllers
-  - Centralized error handling
-  - Automatic `ProblemDetails` generation
-- [ ] **Health Checks** - `/health` endpoint
-  - PostgreSQL connectivity check
-  - Seq logging service check
-  - Ready for Kubernetes/Docker orchestration
-- [ ] **Integration Tests** - xUnit + Testcontainers
-  - Spin up PostgreSQL in Docker for tests
-  - Test temporal logic (title reactivation, salary history)
-  - Zero external dependencies
+**Статус:** 100% завершено ✅
 
-**Why This Matters:**
-- **Type Safety:** Compiler catches unhandled error cases
-- **Testability:** Unit tests assert on `Error.NotFound`, not HTTP status codes
-- **Maintainability:** Controllers become thin, business logic moves to Application layer
-- **Professional:** Shows understanding of modern C# and enterprise patterns
+- [x] **CRUD подразделений** - Базовые операции CRUD для departments
+- [x] **CRUD сотрудников** - Полный CRUD с пагинацией и структурированным логированием
+  - Добавлено поле `CurrentTitle` через скалярный подзапрос (без проблемы N+1)
+  - Возвращает полное представление ресурса после Create/Update
+- [x] **Темпоральный CRUD должностей** - Управление историей должностей
+  - Составной первичный ключ: `(EmployeeId, TitleName, FromDate)`
+  - Мягкое удаление через поле `ToDate` (паттерн архивирования)
+  - **Функция реактивации:** Предотвращает дубликаты при повторном назначении той же должности
+  - `UpdateTitleAsync` намеренно не реализован (TitleName в PK требует DELETE+INSERT, полностью покрыт `AssignTitleAsync`)
+- [x] **Темпоральный CRUD зарплат** - Управление историей зарплат
+  - Составной первичный ключ: `(EmployeeId, FromDate)`
+  - `Amount` НЕ в PK → поддерживает прямой `UPDATE` (в отличие от Title)
+  - Мягкое удаление через поле `ToDate`
+- [x] **DepartmentEmployee** - Назначения сотрудников в подразделения с историей
+- [x] **DepartmentManager** - Назначения менеджеров с историей
+
+**Ключевые архитектурные решения:**
+- **Паттерн темпоральных данных:** Вместо жёсткого удаления мы архивируем записи с `ToDate` для сохранения полной истории
+- **Логика реактивации:** Предотвращает дублирование записей, когда оператор случайно закрывает и повторно открывает ту же должность
+- **Скалярный подзапрос для CurrentTitle:** Избегает проблемы N+1, сохраняя богатый ответ API
+- **Нет UPDATE для Title:** TitleName является частью составного PK, поэтому UPDATE требует DELETE+INSERT. Мы используем `AssignTitleAsync`, который элегантно решает эту задачу
 
 ---
 
-### Phase 3: Infrastructure & Security 🔒
+### Фаза 2: Корпоративная полировка и современный C# 🎯
 
-**Status:** Planned
+**Статус:** 33% завершено
 
-- [ ] **Redis Caching** - Performance optimization
-  - Cache `GetPagedAsync` and `GetByIdAsync` responses
-  - Cache invalidation on Create/Update/Delete
-  - Distributed cache for multi-instance deployment
-- [ ] **Keycloak Authentication** - Enterprise security
-  - JWT token validation
-  - Role-based access control (HR, Admin, Employee)
-  - OAuth2 / OpenID Connect integration
-  - Protect sensitive endpoints (Salary, Employee PII)
-- [ ] **Structured Logging Enhancements**
-  - Correlation IDs for request tracing
-  - Audit trail for sensitive operations
-  - Log aggregation with Seq dashboards
+- [ ] **Паттерн Result<T, E>** - Типобезопасная обработка ошибок
+  - Замена строк `ProblemDetails` на типизированные объекты `Error`
+  - Контроллер становится тонким маппером: `Result → IActionResult`
+- [ ] **Union Types (C# 13 / .NET 11)** - Нативные дискриминированные объединения
+  - Замена `abstract record` на нативный синтаксис `T | Error`
+  - Исчерпывающий pattern matching на этапе компиляции
+- [ ] **ErrorCodes** - Централизованные константы ошибок
+  - Замена магических строк на `ErrorCodes.EmployeeNotFound`
+  - Стабильный контракт для фронтенда (готов к i18n)
+- [ ] **Глобальный middleware обработки исключений** - Чистые контроллеры
+  - Централизованная обработка ошибок
+  - Автоматическая генерация `ProblemDetails`
+- [x] **Health Checks** - Эндпоинт `/health` ✅
+  - Проверка подключения к PostgreSQL
+  - Возвращает текст `Healthy`/`Degraded` согласно официальной документации .NET 11
+  - Готов к оркестрации Kubernetes/Docker
+- [ ] **Интеграционные тесты** - xUnit + Testcontainers
+  - Поднятие PostgreSQL в Docker для тестов
+  - Тестирование темпоральной логики (реактивация должностей, история зарплат)
+  - Нулевые внешние зависимости
 
-**Why This Matters:**
-- **Scalability:** Redis handles read-heavy workloads
-- **Security:** Keycloak is industry-standard for identity management
-- **Observability:** Correlation IDs help debug production issues
-- **Compliance:** Audit trail meets regulatory requirements
-
----
-
-### Phase 4: Documentation & Release 📚
-
-**Status:** Planned
-
-- [ ] **README.md** - Project documentation
-  - Architecture diagrams (Clean Architecture layers)
-  - API endpoint documentation with examples
-  - Screenshots of Swagger UI and Seq dashboards
-  - Local development setup (Docker Compose)
-  - Temporal data pattern explanation
-- [ ] **Roadmap.md** - This file!
-  - Show project evolution
-  - Demonstrate architectural thinking
-  - Highlight enterprise decisions
-- [ ] **GitHub/GitVerse Publication**
-  - Clean commit history (Conventional Commits)
-  - Feature branches with PRs
-  - Issue tracking for future improvements
-  - Badges (build status, coverage, etc.)
-
-**Why This Matters:**
-- **Portfolio:** Shows you can document and communicate architecture
-- **Onboarding:** New developers can understand the system quickly
-- **Professionalism:** Complete documentation = production-ready mindset
+**Почему это важно:**
+- **Типобезопасность:** Компилятор ловит необработанные случаи ошибок
+- **Тестируемость:** Юнит-тесты проверяют `Error.NotFound`, а не HTTP-статусы
+- **Поддерживаемость:** Контроллеры становятся тонкими, бизнес-логика переходит в слой Application
+- **Профессионализм:** Демонстрирует понимание современного C# и корпоративных паттернов
 
 ---
 
-## 🏗️ Architecture Decisions
+### Фаза 3: Инфраструктура и безопасность 🔒
+
+**Статус:** Запланировано
+
+- [ ] **Кэширование Redis** - Оптимизация производительности
+  - Кэширование ответов `GetPagedAsync` и `GetByIdAsync`
+  - Инвалидация кэша при Create/Update/Delete
+  - Распределённый кэш для развёртывания с несколькими экземплярами
+- [ ] **Аутентификация Keycloak** - Корпоративная безопасность
+  - Валидация JWT-токенов
+  - Контроль доступа на основе ролей (HR, Admin, Employee)
+  - Интеграция OAuth2 / OpenID Connect
+  - Защита чувствительных эндпоинтов (Salary, Employee PII)
+- [ ] **Улучшения структурированного логирования**
+  - Correlation IDs для трассировки запросов
+  - Аудит-трейл для чувствительных операций
+  - Агрегация логов с дашбордами Seq
+
+**Почему это важно:**
+- **Масштабируемость:** Redis обрабатывает read-heavy нагрузки
+- **Безопасность:** Keycloak — индустриальный стандарт управления идентификацией
+- **Наблюдаемость:** Correlation IDs помогают отлаживать проблемы в продакшене
+- **Соответствие:** Аудит-трейл соответствует регуляторным требованиям
+
+---
+
+### Фаза 4: Фронтенд (опционально) 🖥️
+
+**Статус:** Запланировано
+
+- [ ] **Выбор фреймворка** - Исследование рынка РФ 2026
+  - React (~35% доли рынка)
+  - Vue (~25% доли рынка)
+  - Angular (~15% доли рынка)
+  - Svelte (~5% доли рынка)
+- [ ] **Административная панель** - HR-интерфейс для управления сотрудниками
+- [ ] **Портал сотрудника** - Самообслуживание для сотрудников
+- [ ] **Интеграция с API** - JWT-аутентификация, REST-запросы
+
+**Почему это важно:**
+- **Демонстрация full-stack:** Показывает способность создавать полные решения
+- **Современный UI/UX:** Адаптивный, доступный, удобный
+- **Реальный сценарий:** Большинство проектов требуют фронтенд
+
+---
+
+### Фаза 5: Документация и релиз 📚
+
+**Статус:** Запланировано
+
+- [ ] **README.md** - Документация проекта
+  - Диаграммы архитектуры (слои Clean Architecture)
+  - Документация API-эндпоинтов с примерами
+  - Скриншоты Swagger UI и дашбордов Seq
+  - Настройка локальной разработки (Docker Compose)
+  - Объяснение паттерна темпоральных данных
+- [ ] **Roadmap.md** - Этот файл!
+  - Показать эволюцию проекта
+  - Продемонстрировать архитектурное мышление
+  - Выделить корпоративные решения
+- [ ] **Публикация на GitHub/GitVerse**
+  - Чистая история коммитов (Conventional Commits)
+  - Фича-ветки с PR
+  - Отслеживание задач для будущих улучшений
+  - Бейджи (статус сборки, покрытие и т.д.)
+
+**Почему это важно:**
+- **Портфолио:** Показывает, что вы можете документировать и коммуницировать архитектуру
+- **Введение в проект:** Новые разработчики могут быстро понять систему
+- **Профессионализм:** Полная документация = мышление production-ready
+
+---
+
+## 🏗️ Архитектурные решения
 
 ### 1. Clean Architecture
 
-**Decision:** Separate Domain, Application, Infrastructure, and API layers
+**Решение:** Разделение слоёв Domain, Application, Infrastructure и API
 
-**Why:**
-- Domain logic is independent of frameworks
-- Easy to swap infrastructure (PostgreSQL → SQL Server)
-- Testable business logic without HTTP/DB dependencies
+**Почему:**
+- Доменная логика независима от фреймворков
+- Легко заменить инфраструктуру (PostgreSQL → SQL Server)
+- Тестируемая бизнес-логика без зависимостей HTTP/БД
 
-### 2. Temporal Data Pattern
+### 2. Паттерн темпоральных данных
 
-**Decision:** Use `FromDate`/`ToDate` instead of hard deletes
+**Решение:** Использование `FromDate`/`ToDate` вместо жёстких удалений
 
-**Why:**
-- Full audit trail (who had what title/salary when)
-- Compliance with HR regulations
-- Historical reporting capabilities
-- **Trade-off:** More complex queries, but worth it for HR domain
+**Почему:**
+- Полный аудит-трейл (кто имел какую должность/зарплату когда)
+- Соответствие HR-регуляторным требованиям
+- Возможности исторической отчётности
+- **Компромисс:** Более сложные запросы, но стоит того для HR-домена
 
 ### 3. Soft Delete vs Hard Delete
 
-**Decision:** Archive records with `ToDate` instead of DELETE
+**Решение:** Архивирование записей с `ToDate` вместо DELETE
 
-**Why:**
-- Data recovery (operator mistakes)
-- Historical accuracy
-- **Trade-off:** Table grows over time, but manageable with partitioning
+**Почему:**
+- Восстановление данных (ошибки оператора)
+- Историческая точность
+- **Компромисс:** Таблица растёт со временем, но управляемо через партиционирование
 
-### 4. Scalar Subquery for CurrentTitle
+### 4. Скалярный подзапрос для CurrentTitle
 
-**Decision:** Load current title via LINQ subquery, not separate HTTP call
+**Решение:** Загрузка текущей должности через LINQ-подзапрос, а не отдельный HTTP-вызов
 
-**Why:**
-- No N+1 problem
-- Single round-trip to database
-- Rich API response without over-fetching
-- **Trade-off:** Slightly more complex LINQ, but EF Core handles it well
+**Почему:**
+- Нет проблемы N+1
+- Один раунд-трип к базе данных
+- Богатый ответ API без over-fetching
+- **Компромисс:** Чуть более сложный LINQ, но EF Core справляется хорошо
 
-### 5. Reactivation Logic
+### 5. Логика реактивации
 
-**Decision:** Re-activate archived records instead of creating duplicates
+**Решение:** Реактивация архивных записей вместо создания дубликатов
 
-**Why:**
-- Prevents data duplication
-- Handles operator mistakes gracefully
-- Maintains data integrity
-- **Trade-off:** Slightly more complex logic, but worth it
+**Почему:**
+- Предотвращает дублирование данных
+- Элегантно обрабатывает ошибки оператора
+- Поддерживает целостность данных
+- **Компромисс:** Чуть более сложная логика, но стоит того
 
 ---
 
-## 🛠️ Technology Stack
+## 🛠️ Технологический стек
 
 ### Backend
-- **.NET 10** - Latest C# features, performance improvements
-- **ASP.NET Core** - RESTful API framework
-- **EF Core 9** - ORM with PostgreSQL support
-- **Npgsql 8+** - PostgreSQL provider with enum support
+- **.NET 11** - Последние возможности C#, улучшения производительности
+- **ASP.NET Core** - RESTful API фреймворк
+- **EF Core 9** - ORM с поддержкой PostgreSQL
+- **Npgsql 8+** - PostgreSQL провайдер с поддержкой enum
 
-### Database
-- **PostgreSQL 17** - Relational database with advanced features
-- **Custom Schemas** - `employees` schema for domain tables
-- **Composite Primary Keys** - For temporal tables
+### База данных
+- **PostgreSQL 17** - Реляционная база данных с продвинутыми возможностями
+- **Кастомные схемы** - Схема `employees` для доменных таблиц
+- **Составные первичные ключи** - Для темпоральных таблиц
 
-### Logging & Monitoring
-- **Serilog** - Structured logging
-- **Seq** - Log aggregation and analysis
-- **RemoteIp tracking** - Audit trail
+### Логирование и мониторинг
+- **Serilog** - Структурированное логирование
+- **Seq** - Агрегация и анализ логов
+- **Отслеживание RemoteIp** - Аудит-трейл
 
-### API Documentation
-- **Swashbuckle** - OpenAPI/Swagger generation
-- **Custom DocumentFilter** - Section ordering
-- **[Tags] attribute** - Endpoint grouping
+### Документация API
+- **Swashbuckle** - Генерация OpenAPI/Swagger
+- **Кастомный DocumentFilter** - Упорядочивание секций
+- **Атрибут [Tags]** - Группировка эндпоинтов
 
-### Future Technologies
-- **Redis** - Distributed caching
-- **Keycloak** - Identity and access management
-- **Testcontainers** - Integration testing
-- **xUnit** - Unit testing framework
+### Инфраструктура
+- **Docker** - Контейнеризация
+- **Docker Compose** - Локальная среда разработки
+- **Health Checks** - Эндпоинт `/health` для мониторинга
 
----
-
-## 📊 Progress Tracking
-
-| Phase | Status | Completion |
-|-------|--------|------------|
-| Phase 1: Core Functionality | 🟡 In Progress | 80% |
-| Phase 2: Enterprise Polish | ⚪ Planned | 0% |
-| Phase 3: Infrastructure | ⚪ Planned | 0% |
-| Phase 4: Documentation | ⚪ Planned | 0% |
+### Будущие технологии
+- **Redis** - Распределённое кэширование
+- **Keycloak** - Управление идентификацией и доступом
+- **Testcontainers** - Интеграционное тестирование
+- **xUnit** - Фреймворк юнит-тестирования
+- **React/Vue/Angular** - Фронтенд-фреймворк (TBD)
 
 ---
 
-## 🎯 Success Criteria
+## 📊 Отслеживание прогресса
 
-### Functional
-- [ ] All 6 tables have full CRUD operations
-- [ ] Temporal logic works correctly (history preserved)
-- [ ] Reactivation prevents duplicates
-- [ ] API returns consistent DTOs
-
-### Non-Functional
-- [ ] Response time < 200ms for read operations
-- [ ] 100% integration test coverage for temporal logic
-- [ ] Zero magic strings in error handling
-- [ ] Health checks pass in production
-
-### Documentation
-- [ ] README explains architecture clearly
-- [ ] API documentation is complete with examples
-- [ ] Roadmap shows evolution and decisions
+| Фаза | Статус | Завершение |
+|------|--------|------------|
+| Фаза 1: Базовый функционал | ✅ Завершено | 100% |
+| Фаза 2: Корпоративная полировка | 🟡 В процессе | 33% |
+| Фаза 3: Инфраструктура | ⚪ Запланировано | 0% |
+| Фаза 4: Фронтенд | ⚪ Запланировано | 0% |
+| Фаза 5: Документация | ⚪ Запланировано | 0% |
 
 ---
 
-## 🤝 Contributing
+## 🎯 Критерии успеха
 
-This is a personal learning project, but feedback and suggestions are welcome!
+### Функциональные
+- [x] Все 6 таблиц имеют полные CRUD-операции
+- [x] Темпоральная логика работает корректно (история сохраняется)
+- [x] Реактивация предотвращает дубликаты
+- [x] API возвращает согласованные DTO
 
-**How to contribute:**
-1. Fork the repository
-2. Create a feature branch
-3. Submit a pull request with clear description
+### Нефункциональные
+- [ ] Время отклика < 200ms для операций чтения
+- [ ] 100% покрытие интеграционными тестами для темпоральной логики
+- [ ] Нулевые магические строки в обработке ошибок
+- [x] Health checks проходят в продакшене
 
----
-
-## 📝 License
-
-MIT License - see LICENSE file for details
-
----
-
-## 🙏 Acknowledgments
-
-- Built with guidance from Qwen AI assistant
-- Inspired by enterprise HR systems (SAP, Workday)
-- Temporal pattern based on Martin Fowler's "Temporal Patterns"
+### Документация
+- [ ] README чётко объясняет архитектуру
+- [ ] Документация API полна с примерами
+- [x] Roadmap показывает эволюцию и решения
 
 ---
 
-**Last Updated:** December 18, 2026
+## 📝 Лицензия
 
-**Next Milestone:** Complete `DepartmentEmployee` and `DepartmentManager` CRUD operations
+MIT License - см. файл LICENSE для деталей
+
+---
+
+**Последнее обновление:** 19 декабря 2026
+
+**Следующая веха:** Реализация кэширования Redis для операций чтения

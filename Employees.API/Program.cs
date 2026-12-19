@@ -43,7 +43,7 @@ builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
 
-// HEALTH CHECKS
+// HEALTH CHECKS (по официальной документации .NET 11)
 builder.Services.AddHealthChecks()
     .AddNpgSql(
         connectionString: builder.Configuration.GetConnectionString("DefaultConnection")
@@ -71,10 +71,7 @@ await app.CheckSeqConnectionAsync();       // Не критично — толь
 
 
 // HEALTH CHECKS ENDPOINT
-app.MapHealthChecks("/health", new Microsoft.AspNetCore.Diagnostics.HealthChecks.HealthCheckOptions
-{
-    ResponseWriter = HealthCheckExtensions.WriteHealthCheckResponse
-});
+app.MapHealthChecks("/health");
 
 
 app.Run();

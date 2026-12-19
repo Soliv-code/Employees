@@ -1,6 +1,7 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
 using Employees.Domain;
+using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
 using Employees.Domain.DTOs.Title;
@@ -372,4 +373,179 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
 
         return true;
     }
+
+    // ====================================================
+    // Методы для управления связями (DepartmentEmployee)
+    // ====================================================
+    public async Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        return await _context.DepartmentEmployees
+            .AsNoTracking()
+            .Where(de => de.EmployeeId == employeeId)
+            .OrderByDescending(de => de.FromDate)
+            .Select(de => new DepartmentEmployeeDto(
+                de.EmployeeId,
+                de.DepartmentId,
+                de.FromDate,
+                de.ToDate,
+                de.ToDate == DepartmentEmployee.ActiveToDate || de.ToDate >= today
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var de = await _context.DepartmentEmployees
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentEmployee.ActiveToDate, cancellationToken);
+
+        if (de == null) return null;
+
+        return new DepartmentEmployeeDto(de.EmployeeId, de.DepartmentId, de.FromDate, de.ToDate, true);
+    }
+
+    public async Task<DepartmentEmployee> AssignDepartmentEmployeeAsync(long employeeId, CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        var current = await _context.DepartmentEmployees
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentEmployee.ActiveToDate, cancellationToken);
+
+        if (current != null)
+           current.ToDate = dto.FromDate.AddDays(-1);
+
+        var newDe = new DepartmentEmployee
+        {
+            EmployeeId = employeeId,
+            DepartmentId = dto.DepartmentId,
+            FromDate = dto.FromDate,
+            ToDate = DepartmentEmployee.ActiveToDate
+        };
+
+        _context.DepartmentEmployees.Add(newDe);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return newDe;
+    }
+
+    public async Task<DepartmentEmployee?> UpdateDepartmentEmployeeAsync(long employeeId, UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default)
+    {
+        var de = await _context.DepartmentEmployees
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentEmployee.ActiveToDate, cancellationToken);
+
+        if (de == null) return null;
+
+        de.DepartmentId = dto.DepartmentId;
+        if (dto.ToDate.HasValue)
+        {
+            de.ToDate = dto.ToDate.Value;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return de;
+    }
+
+    public async Task<bool> CloseDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var de = await _context.DepartmentEmployees
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentEmployee.ActiveToDate, cancellationToken);
+
+        if (de == null) return false;
+
+        de.ToDate = DateOnly.FromDateTime(DateTime.Now);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
+    // ====================================================
+    // Методы для управления связями (DepartmentManager)
+    // ====================================================
+    public async Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        return await _context.DepartmentManagers
+            .AsNoTracking()
+            .Where(dm => dm.EmployeeId == employeeId)
+            .OrderByDescending(dm => dm.FromDate)
+            .Select(dm => new DepartmentManagerDto(
+                dm.EmployeeId,
+                dm.DepartmentId,
+                dm.FromDate,
+                dm.ToDate,
+                dm.ToDate == DepartmentManager.ActiveToDate || dm.ToDate >= today
+            ))
+            .ToListAsync(cancellationToken);
+    }
+
+    public async Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var dm = await _context.DepartmentManagers
+            .AsNoTracking()
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentManager.ActiveToDate, cancellationToken);
+
+        if (dm == null) return null;
+
+        return new DepartmentManagerDto(dm.EmployeeId, dm.DepartmentId, dm.FromDate, dm.ToDate, true);
+    }
+
+    public async Task<DepartmentManager> AssignDepartmentManagerAsync(long employeeId, CreateDepartmentManagerDto dto, CancellationToken cancellationToken = default)
+    {
+        var today = DateOnly.FromDateTime(DateTime.Now);
+
+        var current = await _context.DepartmentManagers
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentManager.ActiveToDate, cancellationToken);
+
+        if (current != null)
+        {
+            current.ToDate = dto.FromDate.AddDays(-1);
+        }
+
+        var newDm = new DepartmentManager
+        {
+            EmployeeId = employeeId,
+            DepartmentId = dto.DepartmentId,
+            FromDate = dto.FromDate,
+            ToDate = DepartmentManager.ActiveToDate
+        };
+
+        _context.DepartmentManagers.Add(newDm);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return newDm;
+    }
+
+    public async Task<DepartmentManager?> UpdateDepartmentManagerAsync(long employeeId, UpdateDepartmentManagerDto dto, CancellationToken cancellationToken = default)
+    {
+        var dm = await _context.DepartmentManagers
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentManager.ActiveToDate, cancellationToken);
+
+        if (dm == null) return null;
+
+        dm.DepartmentId = dto.DepartmentId;
+        if (dto.ToDate.HasValue)
+        {
+            dm.ToDate = dto.ToDate.Value;
+        }
+
+        await _context.SaveChangesAsync(cancellationToken);
+        return dm;
+    }
+
+    public async Task<bool> CloseDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default)
+    {
+        var dm = await _context.DepartmentManagers
+            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentManager.ActiveToDate, cancellationToken);
+
+        if (dm == null) return false;
+
+        dm.ToDate = DateOnly.FromDateTime(DateTime.Now);
+        await _context.SaveChangesAsync(cancellationToken);
+
+        return true;
+    }
+
 }

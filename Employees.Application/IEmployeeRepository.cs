@@ -1,5 +1,6 @@
 ﻿using Employees.Application.Common;
 using Employees.Domain;
+using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
 using Employees.Domain.DTOs.Title;
@@ -128,4 +129,23 @@ public interface IEmployeeRepository
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns>true если запись была закрыта, false если не найдена или уже закрыта.</returns>
     Task<bool> CloseSalaryAsync(long employeeId, DateOnly fromDate, CancellationToken cancellationToken = default);
+
+    // ====================================================
+    // Методы для управления связями (DepartmentEmployee)
+    // ====================================================
+    Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(long employeeId, CancellationToken cancellationToken = default);
+    Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default);
+    Task<DepartmentEmployee> AssignDepartmentEmployeeAsync(long employeeId, CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default);
+    Task<DepartmentEmployee?> UpdateDepartmentEmployeeAsync(long employeeId, UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default);
+    Task<bool> CloseDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default);
+
+    // ===================================================
+    // Методы для управления связями (DepartmentManager)
+    // ===================================================
+    Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(long employeeId, CancellationToken cancellationToken = default);
+    Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default);
+    Task<DepartmentManager> AssignDepartmentManagerAsync(long employeeId, CreateDepartmentManagerDto dto, CancellationToken cancellationToken = default);
+    Task<DepartmentManager?> UpdateDepartmentManagerAsync(long employeeId, UpdateDepartmentManagerDto dto, CancellationToken cancellationToken = default);
+    Task<bool> CloseDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default);
+
 }

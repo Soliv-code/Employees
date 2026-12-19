@@ -6,12 +6,11 @@ namespace Employees.Infrastructure;
 public class EmployeesDbContext(DbContextOptions options) : DbContext(options)
 {
     public DbSet<Department> Departments { get; set; } = null!;
-
     public DbSet<Employee> Employees { get; set; } = null!;
-
     public DbSet<Title> Titles { get; set; } = null!;
-
     public DbSet<Salary> Salaries { get; set; } = null!;
+    public DbSet<DepartmentEmployee> DepartmentEmployees { get; set; } = null!;
+    public DbSet<DepartmentManager> DepartmentManagers { get; set; } = null!;
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -109,6 +108,53 @@ public class EmployeesDbContext(DbContextOptions options) : DbContext(options)
                   .HasForeignKey(d => d.EmployeeId)
                   .HasConstraintName("salaries_ibfk_1");
         });
+
+
+
+        modelBuilder.Entity<DepartmentEmployee>(entity =>
+        {
+            entity.ToTable("department_employee", "employees");
+            entity.HasKey(e => new { e.EmployeeId, e.DepartmentId });
+            entity.HasIndex(e => e.DepartmentId, "idx_16982_dept_no");
+
+            entity.Property(e => e.EmployeeId).HasColumnName("employee_id").HasColumnType("int8");
+            entity.Property(e => e.DepartmentId).HasColumnName("department_id").HasColumnType("bpchar").HasMaxLength(4).IsFixedLength();
+            entity.Property(e => e.FromDate).HasColumnName("from_date").HasColumnType("date");
+            entity.Property(e => e.ToDate).HasColumnName("to_date").HasColumnType("date");
+
+            entity.HasOne(d => d.Employee)
+                  .WithMany(p => p.DepartmentEmployees)
+                  .HasForeignKey(d => d.EmployeeId)
+                  .HasConstraintName("dept_emp_ibfk_1");
+
+            entity.HasOne(d => d.Department)
+                  .WithMany(p => p.DepartmentEmployees)
+                  .HasForeignKey(d => d.DepartmentId)
+                  .HasConstraintName("dept_emp_ibfk_2");
+        });
+
+        modelBuilder.Entity<DepartmentManager>(entity =>
+        {
+            entity.ToTable("department_manager", "employees");
+            entity.HasKey(e => new { e.EmployeeId, e.DepartmentId });
+            entity.HasIndex(e => e.DepartmentId, "idx_16985_dept_no");
+
+            entity.Property(e => e.EmployeeId).HasColumnName("employee_id").HasColumnType("int8");
+            entity.Property(e => e.DepartmentId).HasColumnName("department_id").HasColumnType("bpchar").HasMaxLength(4).IsFixedLength();
+            entity.Property(e => e.FromDate).HasColumnName("from_date").HasColumnType("date");
+            entity.Property(e => e.ToDate).HasColumnName("to_date").HasColumnType("date");
+
+            entity.HasOne(d => d.Employee)
+                  .WithMany(p => p.DepartmentManagers)
+                  .HasForeignKey(d => d.EmployeeId)
+                  .HasConstraintName("dept_manager_ibfk_1");
+
+            entity.HasOne(d => d.Department)
+                  .WithMany(p => p.DepartmentManagers)
+                  .HasForeignKey(d => d.DepartmentId)
+                  .HasConstraintName("dept_manager_ibfk_2");
+        });
+
     }
 
 }

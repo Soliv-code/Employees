@@ -2,7 +2,9 @@ using Employees.API.Extensions;
 using Employees.API.Filters;
 using Employees.API.Middleware;
 using Employees.Application;
+using Employees.Application.Services;
 using Employees.Infrastructure.Repositories;
+using Employees.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
@@ -38,6 +40,9 @@ builder.Services.AddControllers(options =>
 // Регистрируем сам фильтр в DI-контейнере (scoped = один экземпляр на запрос)
 builder.Services.AddScoped<PaginationValidationFilter>();
 builder.Services.AddScoped<ValidationLoggingFilter>();
+// Кэширование:
+builder.Services.AddSingleton<ICacheService, CacheService>();
+
 
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -50,7 +55,23 @@ builder.Services.AddHealthChecks()
                           ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
         name: "PostgreSQL",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded
+    )
+    .AddRedis(
+        builder.Configuration.GetConnectionString("Redis")!,
+        name: "Redis",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded
     );
+
+// ========================================================
+// РАСПРЕДЕЛЁННЫЙ КЭШ (Redis)
+// ========================================================
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = builder.Configuration.GetConnectionString("Redis")
+        ?? throw new InvalidOperationException("Redis connection string not found.");
+    options.InstanceName = "EmployeesAPI:";  // префикс ключей, чтобы не мешать другим проектам
+});
+
 
 // ========================================================
 // HTTP-PIPELINE
@@ -68,10 +89,21 @@ app.MapControllers();
 // ========================================================
 await app.CheckDatabaseConnectionAsync();  // Критично — падаем при ошибке
 await app.CheckSeqConnectionAsync();       // Не критично — только warning
+await app.CheckRedisConnectionAsync();     // Не критично — только warning
 
+
+// ВРЕМЕННАЯ ПРОВЕРКА (потом уберём или оформим как Health Check)
+/*
+var cache = app.Services.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
+await cache.SetStringAsync("test:ping", "pong", new Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions
+{
+    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(10)
+});
+Console.WriteLine("✅ Redis connection OK");
+*/
 
 // HEALTH CHECKS ENDPOINT || Раскоментируем когда будет инфраструктура!
-// app.MapHealthChecks("/health");
+//app.MapHealthChecks("/health");
 
 
 app.Run();

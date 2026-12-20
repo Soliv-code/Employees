@@ -1,5 +1,6 @@
 ﻿using Employees.Infrastructure;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace Employees.API.Extensions;
 
@@ -35,6 +36,7 @@ public static class InfrastructureHealthExtensions
             throw;
         }
     }
+    
     /// <summary>
     /// Проверяет доступность Seq при старте приложения.
     /// Логирует результат, но НЕ падает при ошибке (Seq не критичен).
@@ -66,6 +68,48 @@ public static class InfrastructureHealthExtensions
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "⚠️ Seq недоступен: {Message}. Логи будут писаться только в консоль.", ex.Message);
+        }
+    }
+
+    /// <summary>
+    /// Проверяет доступность Redis при старте приложения.
+    /// Логирует результат, но НЕ падает при ошибке (кэш не критичен — API работает без него, просто медленнее).
+    /// </summary>
+    public static async Task CheckRedisConnectionAsync(this WebApplication app)
+    {
+        using var scope = app.Services.CreateScope();
+        var _logger = scope.ServiceProvider.GetRequiredService<ILogger<Program>>();
+        var cache = scope.ServiceProvider.GetRequiredService<IDistributedCache>();
+
+        const string testKey = "healthcheck:startup:ping";
+
+        try
+        {
+            // StackExchange.Redis при недоступном сервере может зависать на переподключении,
+            // поэтому оборачиваем в таймаут (как в CheckSeqConnectionAsync).
+            var writeTask = cache.SetStringAsync(
+                testKey,
+                "pong",
+                new DistributedCacheEntryOptions { AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(15) });
+            var timeoutTask = Task.Delay(TimeSpan.FromSeconds(5));
+
+            var completedTask = await Task.WhenAny(writeTask, timeoutTask);
+
+            if (completedTask == writeTask)
+            {
+                // Дожидаемся завершения записи (если она упала — исключения не было, но статус проверим)
+                await writeTask;
+                _logger.LogInformation("✅ Redis доступен: {Host}", "localhost:6379");
+                await cache.RemoveAsync(testKey); // чистим тестовый ключ
+            }
+            else
+            {
+                _logger.LogWarning("⚠️ Redis недоступен: таймаут подключения. Кэш отключён, API будет работать без него.");
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "⚠️ Redis недоступен: {Message}. Кэш отключён, API будет работать без него.", ex.Message);
         }
     }
 }

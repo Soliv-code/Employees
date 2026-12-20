@@ -1,15 +1,17 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
+using Employees.Application.Services;
 using Employees.Domain;
 using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
 using Employees.Domain.DTOs.Title;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace Employees.Infrastructure.Repositories;
 
-public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeRepository
+public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cacheService) : IEmployeeRepository
 {
     // ============================================
     // Методы для управления сотруднками (Employee)
@@ -59,6 +61,7 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
     }
 
     /// <inheritdoc />
+    /*
     public async Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         return await _context.Employees
@@ -79,6 +82,37 @@ public class EmployeeRepository(EmployeesDbContext _context) : IEmployeeReposito
                         .FirstOrDefault()
             ))
             .FirstOrDefaultAsync(cancellationToken);
+    }
+    */
+    public async Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    {
+        var cacheKey = $"employee:{id}";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
+
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.Employees
+                .AsNoTracking()
+                .Where(e => e.Id == id)
+                .Select(e => new EmployeeDto(
+                    e.Id,
+                    e.BirthDate,
+                    e.FirstName,
+                    e.LastName,
+                    e.Gender.ToString(),
+                    e.HireDate,
+                    e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
+                            .Select(t => t.TitleName)
+                            .FirstOrDefault(),
+                    e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                            .Select(s => s.Amount)
+                            .FirstOrDefault()
+                ))
+                .FirstOrDefaultAsync(cancellationToken),
+            options);
     }
 
     /// <inheritdoc />

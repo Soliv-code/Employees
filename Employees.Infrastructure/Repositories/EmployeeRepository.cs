@@ -76,7 +76,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
         return await _cacheService.GetOrSetAsync(
             cacheKey,
             () => GetPagedFromDbAsync(query, cancellationToken),
-            options);
+            options );
     }
 
     /// <inheritdoc />

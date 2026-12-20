@@ -1,5 +1,6 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
+using Employees.Application.Services;
 using Employees.Domain;
 using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
@@ -13,7 +14,8 @@ namespace Employees.API.Controllers;
 [ApiController]
 public class EmployeesController(
     IEmployeeRepository _repository,
-    ILogger<EmployeesController> _logger) : ControllerBase
+    ILogger<EmployeesController> _logger,
+    ICacheService _cacheService) : ControllerBase
 {
     // ============================================
     // EMPLOYEE (CRUD)
@@ -92,7 +94,10 @@ public class EmployeesController(
             created.LastName,
             HttpContext.Connection.RemoteIpAddress);
 
-        // 🔥 Получаем полное представление с CurrentTitle
+        // Инвалидация кэша пагинации(список сотрудников изменился)
+        await _cacheService.RemoveByPrefixAsync("employees:page:");
+
+        //  Получаем полное представление с CurrentTitle
         var resultDto = await _repository.GetByIdAsync(created.Id, cancellationToken);
 
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, resultDto);
@@ -188,6 +193,12 @@ public class EmployeesController(
             });
         }
 
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(id);
+        
+        // Инвалидация кэша пагинации (список сотрудников изменился)
+        await _cacheService.RemoveByPrefixAsync("employees:page:");
+
         _logger.LogInformation(
             "🗑️ Сотрудник удалён: Id={Id}, RemoteIp={RemoteIp}",
             id,
@@ -252,6 +263,9 @@ public class EmployeesController(
                 employeeId,
                 string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)),
                 HttpContext.Connection.RemoteIpAddress);
+
+            // Инвалидация кэша (CurrentTitle изменился)
+            await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
 
             return BadRequest(new
                 ValidationProblemDetails(ModelState)
@@ -398,6 +412,10 @@ public class EmployeesController(
 
         _logger.LogInformation("🗑️ Должность снята (закрыта): EmployeeId={EmployeeId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
+
+        // Инвалидация кэша (CurrentTitle изменился)
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
         return NoContent();
     }
 
@@ -463,7 +481,10 @@ public class EmployeesController(
 
         _logger.LogInformation("✅ Назначена зарплата: EmployeeId={EmployeeId}, Amount={Amount}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, newSalary.Amount, newSalary.FromDate, HttpContext.Connection.RemoteIpAddress);
-
+        
+        // Инвалидация кэша (CurrentAmount изменился)
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        
         return CreatedAtAction(nameof(GetSalaries), new { employeeId }, resultDto);
     }
 
@@ -481,6 +502,7 @@ public class EmployeesController(
                 employeeId, fromDate,
                 string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)),
                 HttpContext.Connection.RemoteIpAddress);
+
             return BadRequest(new ValidationProblemDetails(ModelState) { Status = StatusCodes.Status400BadRequest, Title = "Validation Error" });
         }
 
@@ -497,6 +519,9 @@ public class EmployeesController(
 
         _logger.LogInformation("✏️ Зарплата обновлена: EmployeeId={EmployeeId}, FromDate={FromDate}, NewAmount={Amount}, RemoteIp={RemoteIp}",
             employeeId, fromDate, updatedSalary.Amount, HttpContext.Connection.RemoteIpAddress);
+
+        // Инвалидация кэша (CurrentAmount изменился)
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
 
         return Ok(resultDto);
     }
@@ -518,6 +543,9 @@ public class EmployeesController(
 
         _logger.LogInformation("🗑️ Зарплата закрыта: EmployeeId={EmployeeId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
+
+        // Инвалидация кэша (CurrentAmount изменился)
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
 
         return NoContent();
     }
@@ -566,6 +594,9 @@ public class EmployeesController(
         _logger.LogInformation("✅ Назначен департамент: EmployeeId={EmployeeId}, DepartmentId={DepartmentId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
 
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
         return CreatedAtAction(nameof(GetDepartmentEmployees), new { employeeId }, resultDto);
     }
 
@@ -587,6 +618,9 @@ public class EmployeesController(
         _logger.LogInformation("✏️ Департамент обновлён: EmployeeId={EmployeeId}, NewDepartmentId={DepartmentId}, RemoteIp={RemoteIp}",
             employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
 
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
         return Ok(resultDto);
     }
 
@@ -601,6 +635,9 @@ public class EmployeesController(
 
         _logger.LogInformation("🗑️ Департамент закрыт: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
             employeeId, HttpContext.Connection.RemoteIpAddress);
+
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
 
         return NoContent();
     }
@@ -649,6 +686,9 @@ public class EmployeesController(
         _logger.LogInformation("✅ Назначен менеджером департамента: EmployeeId={EmployeeId}, DepartmentId={DepartmentId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
 
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
         return CreatedAtAction(nameof(GetDepartmentManagers), new { employeeId }, resultDto);
     }
 
@@ -670,6 +710,9 @@ public class EmployeesController(
         _logger.LogInformation("✏️ Менеджер департамента обновлён: EmployeeId={EmployeeId}, NewDepartmentId={DepartmentId}, RemoteIp={RemoteIp}",
             employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
 
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
         return Ok(resultDto);
     }
 
@@ -684,6 +727,10 @@ public class EmployeesController(
 
         _logger.LogInformation("🗑️ Менеджер департамента закрыт: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
             employeeId, HttpContext.Connection.RemoteIpAddress);
+
+        // Инвалидация кэша
+        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+
 
         return NoContent();
     }

@@ -2,8 +2,11 @@ using Employees.API.Extensions;
 using Employees.API.Filters;
 using Employees.API.Middleware;
 using Employees.Application;
+using Employees.Application.Services;
 using Employees.Infrastructure.Repositories;
+using Employees.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
+using StackExchange.Redis;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -39,6 +42,7 @@ builder.Services.AddControllers(options =>
 builder.Services.AddScoped<PaginationValidationFilter>();
 builder.Services.AddScoped<ValidationLoggingFilter>();
 
+
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 builder.Services.AddProblemDetails();
@@ -50,7 +54,33 @@ builder.Services.AddHealthChecks()
                           ?? throw new InvalidOperationException("Connection string 'DefaultConnection' not found."),
         name: "PostgreSQL",
         failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded
+    )
+    .AddRedis(
+        builder.Configuration.GetConnectionString("Redis")!,
+        name: "Redis",
+        failureStatus: Microsoft.Extensions.Diagnostics.HealthChecks.HealthStatus.Degraded
     );
+
+// ========================================================
+// РАСПРЕДЕЛЁННЫЙ КЭШ (Redis)
+// ========================================================
+var redisConnection = builder.Configuration.GetConnectionString("Redis")
+    ?? throw new InvalidOperationException("Redis connection string not found.");
+
+// Регистрируем IConnectionMultiplexer для прямого доступа к Redis (нужен для RemoveByPrefixAsync)
+builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(
+    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection));
+
+// Регистрируем IDistributedCache для стандартного кэширования
+builder.Services.AddStackExchangeRedisCache(options =>
+{
+    options.Configuration = redisConnection;
+    options.InstanceName = "EmployeesAPI:";
+});
+
+// Регистрируем наш сервис-обёртку
+builder.Services.AddSingleton<ICacheService, CacheService>();
+
 
 // ========================================================
 // HTTP-PIPELINE
@@ -68,10 +98,21 @@ app.MapControllers();
 // ========================================================
 await app.CheckDatabaseConnectionAsync();  // Критично — падаем при ошибке
 await app.CheckSeqConnectionAsync();       // Не критично — только warning
+await app.CheckRedisConnectionAsync();     // Не критично — только warning
 
+
+// ВРЕМЕННАЯ ПРОВЕРКА (потом уберём или оформим как Health Check)
+/*
+var cache = app.Services.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
+await cache.SetStringAsync("test:ping", "pong", new Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions
+{
+    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(10)
+});
+Console.WriteLine("✅ Redis connection OK");
+*/
 
 // HEALTH CHECKS ENDPOINT || Раскоментируем когда будет инфраструктура!
-// app.MapHealthChecks("/health");
+//app.MapHealthChecks("/health");
 
 
 app.Run();

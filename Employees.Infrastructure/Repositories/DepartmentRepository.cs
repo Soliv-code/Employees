@@ -1,39 +1,71 @@
 ﻿using Employees.Application;
 using Employees.Application.Common;
+using Employees.Application.Services;
 using Employees.Domain;
 using Employees.Domain.DTOs.Department;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Caching.Distributed;
 
 namespace Employees.Infrastructure.Repositories;
 
-public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepository
+public class DepartmentRepository(
+    EmployeesDbContext _context,
+    ICacheService _cacheService) : IDepartmentRepository
 {
     /// <inheritdoc />
     public async Task<IEnumerable<DepartmentDto>> GetAllAsync(CancellationToken cancellationToken = default)
-        => await _context.Departments.Select(d => new DepartmentDto(d.Id, d.DeptName)).ToListAsync(cancellationToken);
-    
+    {
+        var cacheKey = "departments:all";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)
+        };
+
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.Departments
+                .AsNoTracking()
+                .Select(d => new DepartmentDto(d.Id, d.DeptName))
+                .ToListAsync(cancellationToken),
+            options);
+    }
+
     /// <inheritdoc />
     public async Task<PagedResult<DepartmentDto>> GetPagedAsync(
-        PaginationQuery query, 
+        PaginationQuery query,
         CancellationToken cancellationToken = default)
     {
-        // 1. Считаем общее количество записей (аналог SELECT COUNT(*) FROM department)
-        var totalCount = await _context.Departments.CountAsync(cancellationToken);
+        var cacheKey = $"departments:page:{query.Page}:size:{query.PageSize}";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)
+        };
 
-        // 2. Вычисляем, сколько записей нужно пропустить (OFFSET)
-        // Если Page = 1, то offset = 0. Если Page = 2 и PageSize = 5, то offset = 5.
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => GetPagedFromDbAsync(query, cancellationToken),
+            options);
+    }
+
+    /// <summary>
+    /// Получает пагинированный список департаментов из БД (без кэша).
+    /// Вызывается из GetPagedAsync при cache miss.
+    /// </summary>
+    private async Task<PagedResult<DepartmentDto>> GetPagedFromDbAsync(
+        PaginationQuery query,
+        CancellationToken cancellationToken)
+    {
+        var totalCount = await _context.Departments.CountAsync(cancellationToken);
         var offset = (query.Page - 1) * query.PageSize;
 
-        // 3. Получаем срез данных (аналог ORDER BY ... OFFSET @offset FETCH NEXT @pageSize ROWS ONLY)
         var items = await _context.Departments
             .AsNoTracking()
-            .OrderBy(d => d.Id) // ⚠️ ВАЖНО: для пагинации ВСЕГДА нужна явная сортировка!
+            .OrderBy(d => d.Id)
             .Skip(offset)
             .Take(query.PageSize)
-            .Select(d => new DepartmentDto(d.Id, d.DeptName)) // Маппим в DTO прямо в SQL
+            .Select(d => new DepartmentDto(d.Id, d.DeptName))
             .ToListAsync(cancellationToken);
 
-        // 4. Собираем объект результата
         return new PagedResult<DepartmentDto>
         {
             Items = items,
@@ -43,10 +75,20 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
         };
     }
 
-    
     /// <inheritdoc />
     public async Task<Department?> GetByIdAsync(string id, CancellationToken cancellationToken = default)
-        => await _context.Departments.FindAsync([id], cancellationToken);
+    {
+        var cacheKey = $"department:{id}";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)
+        };
+
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.Departments.FindAsync([id], cancellationToken).AsTask()!,
+            options);
+    }
 
     /// <inheritdoc />
     public async Task<Department?> GetByNameAsync(string deptName, CancellationToken cancellationToken = default)
@@ -57,6 +99,10 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
     {
         _context.Departments.Add(department);
         await _context.SaveChangesAsync(cancellationToken);
+
+        // 🔥 Инвалидация кэша
+        await _cacheService.RemoveByPrefixAsync("departments:");
+
         return department;
     }
 
@@ -65,6 +111,11 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
     {
         _context.Departments.Update(department);
         await _context.SaveChangesAsync(cancellationToken);
+
+        // 🔥 Инвалидация кэша конкретного департамента + списков
+        await _cacheService.RemoveAsync($"department:{department.Id}");
+        await _cacheService.RemoveByPrefixAsync("departments:");
+
         return department;
     }
 
@@ -72,5 +123,9 @@ public class DepartmentRepository(EmployeesDbContext _context) : IDepartmentRepo
     {
         _context.Departments.Remove(department);
         await _context.SaveChangesAsync(cancellationToken);
+
+        // 🔥 Инвалидация кэша конкретного департамента + списков
+        await _cacheService.RemoveAsync($"department:{department.Id}");
+        await _cacheService.RemoveByPrefixAsync("departments:");
     }
 }

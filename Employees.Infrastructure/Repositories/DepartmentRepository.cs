@@ -13,7 +13,7 @@ public class DepartmentRepository(
     ICacheService _cacheService) : IDepartmentRepository
 {
     /// <inheritdoc />
-    public async Task<IEnumerable<DepartmentDto>> GetAllAsync(CancellationToken cancellationToken = default)
+    public async Task<IEnumerable<DepartmentDto>?> GetAllAsync(CancellationToken cancellationToken = default)
     {
         var cacheKey = "departments:all";
         var options = new DistributedCacheEntryOptions
@@ -31,7 +31,7 @@ public class DepartmentRepository(
     }
 
     /// <inheritdoc />
-    public async Task<PagedResult<DepartmentDto>> GetPagedAsync(
+    public async Task<PagedResult<DepartmentDto>?> GetPagedAsync(
         PaginationQuery query,
         CancellationToken cancellationToken = default)
     {

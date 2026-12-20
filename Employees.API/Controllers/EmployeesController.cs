@@ -94,8 +94,11 @@ public class EmployeesController(
             created.LastName,
             HttpContext.Connection.RemoteIpAddress);
 
-        // Инвалидация кэша пагинации(список сотрудников изменился)
-        await _cacheService.RemoveByPrefixAsync("employees:page:");
+        // Инвалидация кэша пагинации: новый сотрудник всегда на последней странице (сортировка по Id ASC)
+        const int pageSize = 10;
+        var totalCount = await _repository.GetTotalCountAsync(cancellationToken);
+        var lastPage = (int)Math.Ceiling((double)totalCount / pageSize);
+        await _cacheService.RemoveAsync($"employees:page:{lastPage}:size:{pageSize}");
 
         //  Получаем полное представление с CurrentTitle
         var resultDto = await _repository.GetByIdAsync(created.Id, cancellationToken);
@@ -195,8 +198,9 @@ public class EmployeesController(
 
         // Инвалидация кэша
         await _cacheService.InvalidateEmployeeCacheAsync(id);
-        
-        // Инвалидация кэша пагинации (список сотрудников изменился)
+
+        // При удалении сотрудника страницы сдвигаются, поэтому удаляем весь кэш пагинации
+        // (умная инвалидация сложна для Delete, т.к. удаляемый сотрудник может быть на любой странице)
         await _cacheService.RemoveByPrefixAsync("employees:page:");
 
         _logger.LogInformation(

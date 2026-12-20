@@ -37,4 +37,5 @@ public interface ICacheService
     /// </summary>
     /// <param name="prefix">Префикс ключей (например, "EmployeesAPI:employees:page:").</param>
     Task RemoveByPrefixAsync(string prefix);
+
 }

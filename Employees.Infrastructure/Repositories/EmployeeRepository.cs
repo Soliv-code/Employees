@@ -154,6 +154,10 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
         return true;
     }
 
+    /// <inheritdoc />
+    public async Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default)
+        => await _context.Employees.CountAsync(cancellationToken);
+
     // ============================================
     // Методы для управления должностями (Title)
     // ============================================

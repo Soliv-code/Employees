@@ -46,6 +46,12 @@ public interface IEmployeeRepository
     /// </summary>
     Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
 
+
+    /// <summary>
+    /// Получает общее количество сотрудников (для вычисления последней страницы).
+    /// </summary>
+    Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default);
+
     // =================================================================================
     // Методы для управления должностями (Title)
     // =================================================================================

@@ -9,7 +9,9 @@ namespace Employees.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
-public class DepartmentsController(IDepartmentRepository _repository, ILogger<DepartmentsController> _logger) : ControllerBase
+public class DepartmentsController(
+    IDepartmentRepository _repository, 
+    ILogger<DepartmentsController> _logger) : ControllerBase
 {
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<DepartmentDto>), StatusCodes.Status200OK)]

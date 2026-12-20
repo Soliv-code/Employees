@@ -94,7 +94,10 @@ public class EmployeesController(
             created.LastName,
             HttpContext.Connection.RemoteIpAddress);
 
-        // 🔥 Получаем полное представление с CurrentTitle
+        // Инвалидация кэша пагинации(список сотрудников изменился)
+        await _cacheService.RemoveByPrefixAsync("employees:page:");
+
+        //  Получаем полное представление с CurrentTitle
         var resultDto = await _repository.GetByIdAsync(created.Id, cancellationToken);
 
         return CreatedAtAction(nameof(GetById), new { id = created.Id }, resultDto);
@@ -192,6 +195,9 @@ public class EmployeesController(
 
         // Инвалидация кэша
         await _cacheService.InvalidateEmployeeCacheAsync(id);
+        
+        // Инвалидация кэша пагинации (список сотрудников изменился)
+        await _cacheService.RemoveByPrefixAsync("employees:page:");
 
         _logger.LogInformation(
             "🗑️ Сотрудник удалён: Id={Id}, RemoteIp={RemoteIp}",

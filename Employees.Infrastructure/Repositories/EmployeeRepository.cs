@@ -16,11 +16,13 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     // ============================================
     // Методы для управления сотруднками (Employee)
     // ============================================
-
-    /// <inheritdoc />
-    public async Task<PagedResult<EmployeeDto>> GetPagedAsync(
-        PaginationQuery query, 
-        CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Получает пагинированный список сотрудников из БД (без кэша).
+    /// Вызывается из GetPagedAsync при cache miss.
+    /// </summary>
+    private async Task<PagedResult<EmployeeDto>> GetPagedFromDbAsync(
+        PaginationQuery query,
+        CancellationToken cancellationToken)
     {
         // 1. Считаем общее количество записей (аналог SELECT COUNT(*) FROM employees)
         var totalCount = await _context.Employees.CountAsync(cancellationToken);
@@ -32,11 +34,11 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
         // 3. Получаем срез данных (аналог ORDER BY ... OFFSET @offset FETCH NEXT @pageSize ROWS ONLY)
         var items = await _context.Employees
             .AsNoTracking()
-            .OrderBy(e =>  e.Id)
+            .OrderBy(e => e.Id)
             .Skip(offset)
             .Take(query.PageSize)
             .Select(e => new EmployeeDto(
-                e.Id, 
+                e.Id,
                 e.BirthDate,
                 e.FirstName,
                 e.LastName,
@@ -61,29 +63,23 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     }
 
     /// <inheritdoc />
-    /*
-    public async Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<EmployeeDto>> GetPagedAsync(
+        PaginationQuery query, 
+        CancellationToken cancellationToken = default)
     {
-        return await _context.Employees
-            .AsNoTracking()
-            .Where(e => e.Id == id)
-            .Select(e => new EmployeeDto(
-                e.Id,
-                e.BirthDate,
-                e.FirstName,
-                e.LastName,
-                e.Gender.ToString(),
-                e.HireDate,
-                e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
-                        .Select(t => t.TitleName)
-                        .FirstOrDefault(),
-                e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
-                        .Select(s => s.Amount)
-                        .FirstOrDefault()
-            ))
-            .FirstOrDefaultAsync(cancellationToken);
+        var cacheKey = $"employees:page:{query.Page}:size:{query.PageSize}";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(15)  // 🔥 Короче TTL, чем для GetById
+        };
+
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => GetPagedFromDbAsync(query, cancellationToken),
+            options);
     }
-    */
+
+    /// <inheritdoc />
     public async Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         var cacheKey = $"employee:{id}";

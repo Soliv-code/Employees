@@ -30,4 +30,11 @@ public interface ICacheService
     /// </summary>
     /// <param name="employeeId">Идентификатор сотрудника.</param>
     Task InvalidateEmployeeCacheAsync(long employeeId);
+
+    /// <summary>
+    /// Удаляет все ключи с указанным префиксом из Redis.
+    /// Используется для инвалидации пагинации при Create/Delete.
+    /// </summary>
+    /// <param name="prefix">Префикс ключей (например, "EmployeesAPI:employees:page:").</param>
+    Task RemoveByPrefixAsync(string prefix);
 }

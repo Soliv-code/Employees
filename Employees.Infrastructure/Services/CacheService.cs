@@ -1,7 +1,8 @@
-﻿using Employees.Application.Services;
+﻿using System.Text.Json;
+using Employees.Application.Services;
 using Microsoft.Extensions.Caching.Distributed;
 using Microsoft.Extensions.Logging;
-using System.Text.Json;
+using StackExchange.Redis;
 
 namespace Employees.Infrastructure.Services;
 
@@ -11,18 +12,26 @@ namespace Employees.Infrastructure.Services;
 public class CacheService : ICacheService
 {
     private readonly IDistributedCache _cache;
+    private readonly IConnectionMultiplexer _connectionMultiplexer;
     private readonly ILogger<CacheService> _logger;
     private readonly JsonSerializerOptions _jsonOptions;
+    private readonly string _instanceName;
 
-    public CacheService(IDistributedCache cache, ILogger<CacheService> logger)
+    public CacheService(
+        IDistributedCache cache,
+        IConnectionMultiplexer connectionMultiplexer,
+        ILogger<CacheService> logger)
     {
         _cache = cache;
+        _connectionMultiplexer = connectionMultiplexer;
         _logger = logger;
         _jsonOptions = new JsonSerializerOptions
         {
             PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
             WriteIndented = false
         };
+        // Получаем InstanceName из конфигурации (хардкодим, т.к. он же в Program.cs)
+        _instanceName = "EmployeesAPI:";
     }
 
     public async Task<T?> GetOrSetAsync<T>(
@@ -51,7 +60,7 @@ public class CacheService : ICacheService
 
         return value;
     }
-    
+
     public async Task RemoveAsync(string key)
     {
         await _cache.RemoveAsync(key);
@@ -65,4 +74,31 @@ public class CacheService : ICacheService
         _logger.LogInformation("🗑️ Инвалидирован кэш сотрудника: {Key}", key);
     }
 
+    public async Task RemoveByPrefixAsync(string prefix)
+    {
+        try
+        {
+            var database = _connectionMultiplexer.GetDatabase();
+            var endpoints = _connectionMultiplexer.GetEndPoints();
+            var server = _connectionMultiplexer.GetServer(endpoints.First());
+
+            // Ищем ключи с префиксом (учитываем InstanceName)
+            var fullPrefix = $"{_instanceName}{prefix}";
+            var keys = server.Keys(pattern: $"{fullPrefix}*").ToArray();
+
+            if (keys.Length > 0)
+            {
+                await database.KeyDeleteAsync(keys);
+                _logger.LogInformation("🗑️ Удалено из кэша по префиксу: {Prefix} ({Count} ключей)", prefix, keys.Length);
+            }
+            else
+            {
+                _logger.LogInformation("ℹ️ Ключей с префиксом {Prefix} не найдено, удаление пропущено", prefix);
+            }
+        }
+        catch (Exception ex)
+        {
+            _logger.LogWarning(ex, "⚠️ Ошибка при удалении ключей по префиксу {Prefix}", prefix);
+        }
+    }
 }

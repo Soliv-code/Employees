@@ -6,6 +6,7 @@ using Employees.Application.Services;
 using Employees.Infrastructure.Repositories;
 using Employees.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
+using StackExchange.Redis;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -40,8 +41,6 @@ builder.Services.AddControllers(options =>
 // Регистрируем сам фильтр в DI-контейнере (scoped = один экземпляр на запрос)
 builder.Services.AddScoped<PaginationValidationFilter>();
 builder.Services.AddScoped<ValidationLoggingFilter>();
-// Кэширование:
-builder.Services.AddSingleton<ICacheService, CacheService>();
 
 
 builder.Services.AddSwaggerDocumentation();
@@ -65,12 +64,22 @@ builder.Services.AddHealthChecks()
 // ========================================================
 // РАСПРЕДЕЛЁННЫЙ КЭШ (Redis)
 // ========================================================
+var redisConnection = builder.Configuration.GetConnectionString("Redis")
+    ?? throw new InvalidOperationException("Redis connection string not found.");
+
+// Регистрируем IConnectionMultiplexer для прямого доступа к Redis (нужен для RemoveByPrefixAsync)
+builder.Services.AddSingleton<StackExchange.Redis.IConnectionMultiplexer>(
+    StackExchange.Redis.ConnectionMultiplexer.Connect(redisConnection));
+
+// Регистрируем IDistributedCache для стандартного кэширования
 builder.Services.AddStackExchangeRedisCache(options =>
 {
-    options.Configuration = builder.Configuration.GetConnectionString("Redis")
-        ?? throw new InvalidOperationException("Redis connection string not found.");
-    options.InstanceName = "EmployeesAPI:";  // префикс ключей, чтобы не мешать другим проектам
+    options.Configuration = redisConnection;
+    options.InstanceName = "EmployeesAPI:";
 });
+
+// Регистрируем наш сервис-обёртку
+builder.Services.AddSingleton<ICacheService, CacheService>();
 
 
 // ========================================================

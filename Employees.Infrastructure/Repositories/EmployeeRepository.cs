@@ -315,35 +315,52 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     /// <inheritdoc />
     public async Task<List<SalaryDto>> GetSalariesAsync(long employeeId, CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var cacheKey = $"employee:{employeeId}:salaries";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        return await _context.Salaries
-            .AsNoTracking()
-            .Where(s => s.EmployeeId == employeeId)
-            .OrderByDescending(s => s.FromDate)
-            .Select(s => new SalaryDto(
-                s.EmployeeId,
-                s.Amount,
-                s.FromDate,
-                s.ToDate,
-                s.ToDate == Salary.ActiveToDate || s.ToDate >= today
-            ))
-            .ToListAsync(cancellationToken);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.Salaries
+                .AsNoTracking()
+                .Where(s => s.EmployeeId == employeeId)
+                .OrderByDescending(s => s.FromDate)
+                .Select(s => new SalaryDto(
+                    s.EmployeeId,
+                    s.Amount,
+                    s.FromDate,
+                    s.ToDate,
+                    s.ToDate == Salary.ActiveToDate || s.ToDate >= DateOnly.FromDateTime(DateTime.Now)
+                ))
+                .ToListAsync(cancellationToken),
+            options) ?? new List<SalaryDto>();
     }
-    
+
     /// <inheritdoc />
     public async Task<SalaryDto?> GetCurrentSalaryAsync(long employeeId, CancellationToken cancellationToken = default)
     {
-        var salary = await _context.Salaries
-            .AsNoTracking()
-            .FirstOrDefaultAsync(s => 
-                s.EmployeeId == employeeId && 
-                s.ToDate == Salary.ActiveToDate, 
-                cancellationToken);
+        var cacheKey = $"employee:{employeeId}:current-salary";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        if (salary == null) return null;
-
-        return new SalaryDto(salary.EmployeeId, salary.Amount, salary.FromDate, salary.ToDate, true);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.Salaries
+                .AsNoTracking()
+                .Where(s => s.EmployeeId == employeeId && s.ToDate == Salary.ActiveToDate)
+                .Select(s => new SalaryDto(
+                    s.EmployeeId,
+                    s.Amount,
+                    s.FromDate,
+                    s.ToDate,
+                    true
+                ))
+                .FirstOrDefaultAsync(cancellationToken),
+            options);
     }
 
     /// <inheritdoc />
@@ -417,33 +434,57 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     // ====================================================
     // Методы для управления связями (DepartmentEmployee)
     // ====================================================
-    public async Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(long employeeId, CancellationToken cancellationToken = default)
+    public async Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(
+        long employeeId, 
+        CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var cacheKey = $"employee:{employeeId}:departments";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        return await _context.DepartmentEmployees
-            .AsNoTracking()
-            .Where(de => de.EmployeeId == employeeId)
-            .OrderByDescending(de => de.FromDate)
-            .Select(de => new DepartmentEmployeeDto(
-                de.EmployeeId,
-                de.DepartmentId,
-                de.FromDate,
-                de.ToDate,
-                de.ToDate == DepartmentEmployee.ActiveToDate || de.ToDate >= today
-            ))
-            .ToListAsync(cancellationToken);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.DepartmentEmployees
+                .AsNoTracking()
+                .Where(de => de.EmployeeId == employeeId)
+                .OrderByDescending(de => de.FromDate)
+                .Select(de => new DepartmentEmployeeDto(
+                    de.EmployeeId,
+                    de.DepartmentId,
+                    de.FromDate,
+                    de.ToDate,
+                    de.ToDate == DepartmentEmployee.ActiveToDate || de.ToDate >= DateOnly.FromDateTime(DateTime.Now)
+                ))
+                .ToListAsync(cancellationToken),
+            options) ?? new List<DepartmentEmployeeDto>();
     }
 
-    public async Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default)
+    public async Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(
+        long employeeId, 
+        CancellationToken cancellationToken = default)
     {
-        var de = await _context.DepartmentEmployees
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => x.EmployeeId == employeeId && x.ToDate == DepartmentEmployee.ActiveToDate, cancellationToken);
+        var cacheKey = $"employee:{employeeId}:current-department";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        if (de == null) return null;
-
-        return new DepartmentEmployeeDto(de.EmployeeId, de.DepartmentId, de.FromDate, de.ToDate, true);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.DepartmentEmployees
+                .AsNoTracking()
+                .Where(de => de.EmployeeId == employeeId && de.ToDate == DepartmentEmployee.ActiveToDate)
+                .Select(de => new DepartmentEmployeeDto(
+                    de.EmployeeId,
+                    de.DepartmentId,
+                    de.FromDate,
+                    de.ToDate,
+                    true
+                ))
+                .FirstOrDefaultAsync(cancellationToken),
+            options);
     }
 
     public async Task<DepartmentEmployee> AssignDepartmentEmployeeAsync(long employeeId, CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default)
@@ -503,36 +544,57 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     // ====================================================
     // Методы для управления связями (DepartmentManager)
     // ====================================================
-    public async Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(long employeeId, CancellationToken cancellationToken = default)
+    public async Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(
+        long employeeId, 
+        CancellationToken cancellationToken = default)
     {
-        var today = DateOnly.FromDateTime(DateTime.Now);
+        var cacheKey = $"employee:{employeeId}:managed-departments";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        return await _context.DepartmentManagers
-            .AsNoTracking()
-            .Where(dm => dm.EmployeeId == employeeId)
-            .OrderByDescending(dm => dm.FromDate)
-            .Select(dm => new DepartmentManagerDto(
-                dm.EmployeeId,
-                dm.DepartmentId,
-                dm.FromDate,
-                dm.ToDate,
-                dm.ToDate == DepartmentManager.ActiveToDate || dm.ToDate >= today
-            ))
-            .ToListAsync(cancellationToken);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.DepartmentManagers
+                .AsNoTracking()
+                .Where(dm => dm.EmployeeId == employeeId)
+                .OrderByDescending(dm => dm.FromDate)
+                .Select(dm => new DepartmentManagerDto(
+                    dm.EmployeeId,
+                    dm.DepartmentId,
+                    dm.FromDate,
+                    dm.ToDate,
+                    dm.ToDate == DepartmentManager.ActiveToDate || dm.ToDate >= DateOnly.FromDateTime(DateTime.Now)
+                ))
+                .ToListAsync(cancellationToken),
+            options) ?? new List<DepartmentManagerDto>();
     }
 
-    public async Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default)
+    public async Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(
+        long employeeId, 
+        CancellationToken cancellationToken = default)
     {
-        var dm = await _context.DepartmentManagers
-            .AsNoTracking()
-            .FirstOrDefaultAsync(x => 
-            x.EmployeeId == employeeId && 
-            x.ToDate == DepartmentManager.ActiveToDate, 
-            cancellationToken);
+        var cacheKey = $"employee:{employeeId}:current-manager";
+        var options = new DistributedCacheEntryOptions
+        {
+            AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
+        };
 
-        if (dm == null) return null;
-
-        return new DepartmentManagerDto(dm.EmployeeId, dm.DepartmentId, dm.FromDate, dm.ToDate, true);
+        return await _cacheService.GetOrSetAsync(
+            cacheKey,
+            () => _context.DepartmentManagers
+                .AsNoTracking()
+                .Where(dm => dm.EmployeeId == employeeId && dm.ToDate == DepartmentManager.ActiveToDate)
+                .Select(dm => new DepartmentManagerDto(
+                    dm.EmployeeId,
+                    dm.DepartmentId,
+                    dm.FromDate,
+                    dm.ToDate,
+                    true
+                ))
+                .FirstOrDefaultAsync(cancellationToken),
+            options);
     }
 
     public async Task<DepartmentManager> AssignDepartmentManagerAsync(long employeeId, CreateDepartmentManagerDto dto, CancellationToken cancellationToken = default)

@@ -25,11 +25,12 @@ public interface ICacheService
     Task RemoveAsync(string key);
 
     /// <summary>
-    /// Инвалидирует кэш сотрудника по ID.
-    /// Вызывается после любой мутации (Update/Delete/Title/Salary/Department).
+    /// Инвалидирует всё дерево кэша сотрудника: основной DTO и все связанные сущности 
+    /// (titles, salaries, departments и т.д.).
+    /// Вызывается после любой мутации сотрудника или его связанных данных.
     /// </summary>
     /// <param name="employeeId">Идентификатор сотрудника.</param>
-    Task InvalidateEmployeeCacheAsync(long employeeId);
+    Task InvalidateEmployeeTreeCacheAsync(long employeeId);
 
     /// <summary>
     /// Удаляет все ключи с указанным префиксом из Redis.

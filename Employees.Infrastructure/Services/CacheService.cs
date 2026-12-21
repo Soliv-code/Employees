@@ -67,11 +67,11 @@ public class CacheService : ICacheService
         _logger.LogInformation("🗑️ Удалено из кэша: {Key}", key);
     }
 
-    public async Task InvalidateEmployeeCacheAsync(long employeeId)
+    public async Task InvalidateEmployeeTreeCacheAsync(long employeeId)
     {
-        var key = $"employee:{employeeId}";
-        await _cache.RemoveAsync(key);
-        _logger.LogInformation("🗑️ Инвалидирован кэш сотрудника: {Key}", key);
+        // Удаляем всё дерево кэша: employee:{id}, employee:{id}:titles, employee:{id}:salaries и т.д.
+        await RemoveByPrefixAsync($"employee:{employeeId}");
+        _logger.LogInformation("🗑️ Инвалидировано дерево кэша сотрудника: employee:{Id}*", employeeId);
     }
 
     public async Task RemoveByPrefixAsync(string prefix)

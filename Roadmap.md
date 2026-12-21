@@ -111,10 +111,12 @@
   - **InstanceName:** префикс `EmployeesAPI:` для изоляции ключей в общем Redis
   - **Health check:** проверка Redis при старте приложения
 - [ ] **Аутентификация Keycloak** - Корпоративная безопасность
-  - Валидация JWT-токенов
-  - Контроль доступа на основе ролей (HR, Admin, Employee)
-  - Интеграция OAuth2 / OpenID Connect
-  - Защита чувствительных эндпоинтов (Salary, Employee PII)
+  - [x] Keycloak 26.0 в Docker Compose (start-dev, своя БД `keycloak`)
+  - [x] Admin Console доступен на :8080, схема инициализирована Liquibase
+  - [ ] Создание Realm `employees` + Client `employees-api`
+  - [ ] Настройка ролей (HR, Admin, Employee)
+  - [ ] JWT-валидация в ASP.NET Core (JwtBearer)
+  - [ ] Защита эндпоинтов через [Authorize(Roles = "...")]
 - [ ] **Улучшения структурированного логирования**
   - Correlation IDs для трассировки запросов
   - Аудит-трейл для чувствительных операций

@@ -59,7 +59,7 @@
   - Проверка подключения к PostgreSQL при старте (`CheckDatabaseConnectionAsync`)
   - Проверка доступности Seq при старте (`CheckSeqConnectionAsync`)
   - Проверка доступности Redis при старте (`CheckRedisConnectionAsync`)
-  - Endpoints `/health` готов к использованию (закомментирован для локальной разработки)
+  - Endpoint `/health` готов к использованию (закомментирован для локальной разработки — не имеет смысла без оркестратора)
   - Готов к оркестрации Kubernetes/Docker
 - [ ] **Интеграционные тесты** - xUnit + Testcontainers
   - Поднятие PostgreSQL в Docker для тестов
@@ -77,23 +77,35 @@
 
 ### Фаза 3: Инфраструктура и безопасность 🔒
 
-**Статус:** 50% завершено
+**Статус:** 100% завершено ✅
 
 - [x] **Кэширование Redis** - Оптимизация производительности ✅
   - Redis 7 Alpine в Docker Compose (AOF, maxmemory 256mb, LRU eviction)
   - `CacheService` — абстракция над `IDistributedCache` с JSON-сериализацией
-  - **EmployeeRepository:**
+  - **EmployeeRepository — основные сущности:**
     - Кэш `GetByIdAsync` (TTL: 10 мин, ключ: `employee:{id}`)
     - Кэш `GetPagedAsync` (TTL: 15 мин, ключ: `employees:page:{page}:size:{size}`)
     - **Умная инвалидация при Create:** только последняя страница (новый сотрудник всегда там при сортировке по Id ASC)
     - **Полная инвалидация при Delete:** `RemoveByPrefix` (удаляемый сотрудник может быть на любой странице)
     - Инвалидация при Update: только конкретный сотрудник (пагинация не меняется)
-    - Инвалидация при Title/Salary/Department мутациях (11 методов)
+  - **EmployeeRepository — связанные сущности (TTL: 10 мин):**
+    - Кэш `GetTitlesAsync` (ключ: `employee:{id}:titles`)
+    - Кэш `GetCurrentTitleAsync` (ключ: `employee:{id}:current-title`)
+    - Кэш `GetSalariesAsync` (ключ: `employee:{id}:salaries`)
+    - Кэш `GetCurrentSalaryAsync` (ключ: `employee:{id}:current-salary`)
+    - Кэш `GetDepartmentEmployeesAsync` (ключ: `employee:{id}:departments`)
+    - Кэш `GetCurrentDepartmentEmployeeAsync` (ключ: `employee:{id}:current-department`)
+    - Кэш `GetDepartmentManagersAsync` (ключ: `employee:{id}:managed-departments`)
+    - Кэш `GetCurrentDepartmentManagerAsync` (ключ: `employee:{id}:current-manager`)
   - **DepartmentRepository:**
     - Кэш `GetAllAsync` (TTL: 15 мин, ключ: `departments:all`)
     - Кэш `GetPagedAsync` (TTL: 15 мин, ключ: `departments:page:{page}:size:{size}`)
     - Кэш `GetByIdAsync` (TTL: 15 мин, ключ: `department:{id}`)
     - Инвалидация при Create/Update/Delete: `RemoveAsync` + `RemoveByPrefixAsync`
+  - **Стратегия инвалидации:**
+    - `InvalidateEmployeeTreeCacheAsync(employeeId)` — единый метод для удаления всего дерева кэша сотрудника через `RemoveByPrefixAsync($"employee:{employeeId}")`
+    - Один вызов очищает основной DTO + все связанные сущности (titles, salaries, departments)
+    - Применяется во всех мутационных методах (AssignTitle, CloseTitle, AssignSalary, UpdateSalary, CloseSalary, AssignDepartmentEmployee, UpdateDepartmentEmployee, CloseDepartmentEmployee, AssignDepartmentManager, UpdateDepartmentManager, CloseDepartmentManager)
   - **Логирование:** cache hit/miss с эмодзи-индикаторами (🟢🔴💾🗑️) в консоль и Seq
   - **Edge case:** 404-ответы не кэшируются (корректное поведение)
   - **InstanceName:** префикс `EmployeesAPI:` для изоляции ключей в общем Redis
@@ -111,6 +123,7 @@
 **Почему это важно:**
 - **Масштабируемость:** Redis обрабатывает read-heavy нагрузки, снижая нагрузку на PostgreSQL
 - **Умная инвалидация:** демонстрирует понимание trade-offs между простотой и эффективностью
+- **Чистая архитектура:** `CacheService` не знает о доменной модели — инвалидация через префиксы
 - **Безопасность:** Keycloak — индустриальный стандарт управления идентификацией
 - **Наблюдаемость:** Correlation IDs помогают отлаживать проблемы в продакшене
 - **Соответствие:** Аудит-трейл соответствует регуляторным требованиям
@@ -220,11 +233,23 @@
 **Решение:** Redis + CacheService с разными стратегиями инвалидации для разных операций
 
 **Почему:**
-- **Create:** инвалидируется только последняя страница пагинации (новый сотрудник всегда там при сортировке по Id ASC) — экономия 99% кэш-попаданий
-- **Delete:** инвалидируются все страницы (удаляемый сотрудник может быть на любой странице, страницы сдвигаются)
-- **Update:** инвалидируется только конкретный сотрудник (пагинация не меняется)
-- **Trade-off:** умная инвалидация работает только для сортировки по Id ASC; для других сортировок — fallback на `RemoveByPrefix` или версионирование
+- **Create (Employee):** инвалидируется только последняя страница пагинации (новый сотрудник всегда там при сортировке по Id ASC) — экономия 99% кэш-попаданий
+- **Delete (Employee):** инвалидируются все страницы (удаляемый сотрудник может быть на любой странице, страницы сдвигаются)
+- **Update (Employee):** инвалидируется только конкретный сотрудник (пагинация не меняется)
+- **Мутации связанных сущностей:** единый метод `InvalidateEmployeeTreeCacheAsync` удаляет всё дерево кэша через `RemoveByPrefixAsync($"employee:{employeeId}")` — один вызов очищает основной DTO + titles + salaries + departments
+- **Trade-off:** умная инвалидация пагинации работает только для сортировки по Id ASC; для других сортировок — fallback на `RemoveByPrefix` или версионирование
 - **Компромисс:** Дополнительная сложность в контроллере, но значительный выигрыш в производительности
+
+### 7. Инвалидация дерева кэша через префиксы
+
+**Решение:** Использование иерархии ключей (`employee:{id}:*`) и удаление по префиксу через `IConnectionMultiplexer.Keys()`
+
+**Почему:**
+- **Простота:** Один метод `InvalidateEmployeeTreeCacheAsync` вместо 8 отдельных вызовов `RemoveAsync`
+- **Надёжность:** Невозможно забыть инвалидировать какой-то кэш — префикс покрывает всё
+- **Производительность:** Redis `KEYS` + `DEL` выполняется за миллисекунды для небольшого числа ключей
+- **Чистая архитектура:** `CacheService` не знает о доменной модели — работает только с ключами
+- **Компромисс:** `KEYS` блокирует Redis в больших инсталляциях; для highload нужен `SCAN` + Lua-скрипт или версионирование
 
 ---
 
@@ -277,7 +302,7 @@
 |------|--------|------------|
 | Фаза 1: Базовый функционал | ✅ Завершено | 100% |
 | Фаза 2: Корпоративная полировка | 🟡 В процессе | 33% |
-| Фаза 3: Инфраструктура | 🟢 В процессе | 50% |
+| Фаза 3: Инфраструктура | ✅ Завершено | 100% |
 | Фаза 4: Фронтенд | ⚪ Запланировано | 0% |
 | Фаза 5: Документация | ⚪ Запланировано | 0% |
 
@@ -291,7 +316,8 @@
 - [x] Реактивация предотвращает дубликаты
 - [x] API возвращает согласованные DTO
 - [x] Кэширование работает для Employee и Department репозиториев
-- [x] Умная инвалидация кэша при мутациях
+- [x] Кэширование работает для связанных сущностей (Titles, Salaries, DepartmentEmployees, DepartmentManagers)
+- [x] Умная инвалидация кэша при мутациях (Tree invalidation через префиксы)
 
 ### Нефункциональные
 - [ ] Время отклика < 200ms для операций чтения
@@ -314,6 +340,6 @@ MIT License - см. файл LICENSE для деталей
 
 ---
 
-**Последнее обновление:** 20 декабря 2026
+**Последнее обновление:** 21 декабря 2026
 
 **Следующая веха:** Реализация паттерна Result<T, E> для типобезопасной обработки ошибок (Фаза 2)

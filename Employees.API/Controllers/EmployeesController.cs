@@ -197,7 +197,7 @@ public class EmployeesController(
         }
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(id);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(id);
 
         // При удалении сотрудника страницы сдвигаются, поэтому удаляем весь кэш пагинации
         // (умная инвалидация сложна для Delete, т.к. удаляемый сотрудник может быть на любой странице)
@@ -269,7 +269,7 @@ public class EmployeesController(
                 HttpContext.Connection.RemoteIpAddress);
 
             // Инвалидация кэша (CurrentTitle изменился)
-            await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+            await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
             return BadRequest(new
                 ValidationProblemDetails(ModelState)
@@ -418,7 +418,7 @@ public class EmployeesController(
             employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша (CurrentTitle изменился)
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return NoContent();
     }
@@ -487,7 +487,7 @@ public class EmployeesController(
             employeeId, newSalary.Amount, newSalary.FromDate, HttpContext.Connection.RemoteIpAddress);
         
         // Инвалидация кэша (CurrentAmount изменился)
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
         
         return CreatedAtAction(nameof(GetSalaries), new { employeeId }, resultDto);
     }
@@ -525,7 +525,7 @@ public class EmployeesController(
             employeeId, fromDate, updatedSalary.Amount, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша (CurrentAmount изменился)
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return Ok(resultDto);
     }
@@ -549,7 +549,7 @@ public class EmployeesController(
             employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша (CurrentAmount изменился)
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return NoContent();
     }
@@ -599,7 +599,7 @@ public class EmployeesController(
             employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return CreatedAtAction(nameof(GetDepartmentEmployees), new { employeeId }, resultDto);
     }
@@ -623,7 +623,7 @@ public class EmployeesController(
             employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return Ok(resultDto);
     }
@@ -641,7 +641,7 @@ public class EmployeesController(
             employeeId, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return NoContent();
     }
@@ -691,7 +691,7 @@ public class EmployeesController(
             employeeId, result.DepartmentId, result.FromDate, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return CreatedAtAction(nameof(GetDepartmentManagers), new { employeeId }, resultDto);
     }
@@ -715,7 +715,7 @@ public class EmployeesController(
             employeeId, result.DepartmentId, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
         return Ok(resultDto);
     }
@@ -733,7 +733,7 @@ public class EmployeesController(
             employeeId, HttpContext.Connection.RemoteIpAddress);
 
         // Инвалидация кэша
-        await _cacheService.InvalidateEmployeeCacheAsync(employeeId);
+        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
 
         return NoContent();

@@ -62,6 +62,55 @@ public class AuthController(IConfiguration _configuration) : ControllerBase
         return Content(jsonResponse, "application/json");
     }
 
+
+    /// <summary>
+    /// Инвалидировать refresh token (завершить сессию в Keycloak)
+    /// </summary>
+    [HttpPost("logout")]
+    [AllowAnonymous] // access к этому моменту может быть уже протухшим
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(string), StatusCodes.Status400BadRequest)]
+    public async Task<IActionResult> Logout([FromBody] LogoutRequest request)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            return BadRequest(new { error = "invalid_request", error_description = "RefreshToken is required" });
+        }
+
+        var clientSecret = _configuration["Keycloak:ClientSecret"];
+        if (string.IsNullOrEmpty(clientSecret))
+        {
+            return StatusCode(500, new { error = "server_error", error_description = "ClientSecret не настроен" });
+        }
+
+        using var httpClient = new HttpClient();
+        var internalUrl = _configuration["Keycloak:InternalUrl"] ?? "http://localhost:8080/realms/employees";
+        var logoutUrl = $"{internalUrl}/protocol/openid-connect/logout";
+
+        var requestContent = new FormUrlEncodedContent(new[]
+        {
+        new KeyValuePair<string, string>("client_id", "employees-api"),
+        new KeyValuePair<string, string>("client_secret", clientSecret),
+        new KeyValuePair<string, string>("refresh_token", request.RefreshToken)
+    });
+
+        var response = await httpClient.PostAsync(logoutUrl, requestContent);
+
+        // Keycloak возвращает 204 No Content при успехе
+        if (!response.IsSuccessStatusCode)
+        {
+            var errorText = await response.Content.ReadAsStringAsync();
+            return new ContentResult
+            {
+                Content = errorText,
+                ContentType = "application/json",
+                StatusCode = (int)response.StatusCode
+            };
+        }
+
+        return NoContent();
+    }
+
     /// <summary>
     /// 
     /// </summary>

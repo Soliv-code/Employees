@@ -1,4 +1,5 @@
 ﻿using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.IdentityModel.Tokens;
 using System.Security.Claims;
 using System.Text.Json;
@@ -7,7 +8,9 @@ namespace Employees.API.Extensions;
 
 public static class AuthenticationExtensions
 {
-    public static IServiceCollection AddKeycloakAuthentication(this IServiceCollection services, IConfiguration configuration)
+    public static IServiceCollection AddKeycloakAuthentication(
+        this IServiceCollection services, 
+        IConfiguration configuration)
     {
         var keycloakSection = configuration.GetSection("Keycloak");
 
@@ -85,12 +88,21 @@ public static class AuthenticationExtensions
                 };
             });
 
-        // 👇 ГЛОБАЛЬНАЯ ЗАЩИТА ВСЕХ ENDPOINTS
+        // 👇 ПОЛИТИКИ + ГЛОБАЛЬНАЯ ЗАЩИТА
         services.AddAuthorization(options =>
         {
-            options.FallbackPolicy = new Microsoft.AspNetCore.Authorization.AuthorizationPolicyBuilder()
+            // Fallback: всё, где нет явного атрибута, требует аутентификации
+            options.FallbackPolicy = new AuthorizationPolicyBuilder()
                 .RequireAuthenticatedUser()
                 .Build();
+
+            // Политика: HR или Admin (управление персоналом и справочниками)
+            options.AddPolicy("HrOrAdmin", policy =>
+                policy.RequireRole("hr", "admin"));
+
+            // Политика: только Admin (если появится эксклюзивный функционал)
+            options.AddPolicy("AdminOnly", policy =>
+                policy.RequireRole("admin"));
         });
 
         return services;

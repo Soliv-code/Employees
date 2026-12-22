@@ -13,6 +13,7 @@ namespace Employees.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Authorize(Policy = "HrOrAdmin")] // 🔥 Весь класс под защитой — персональные данные
 public class EmployeesController(
     IEmployeeRepository _repository,
     ILogger<EmployeesController> _logger,
@@ -23,8 +24,8 @@ public class EmployeesController(
     // ============================================ 
     [HttpGet]
     [Tags("Employees")]
-    [Authorize(Roles = "hr")]
     [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetAll(
@@ -41,6 +42,8 @@ public class EmployeesController(
     [Tags("Employees")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
     {
         // 🔥 Теперь репозиторий возвращает сразу готовый DTO
@@ -59,6 +62,8 @@ public class EmployeesController(
     [Tags("Employees")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Create(
         [FromBody] CreateEmployeeDto dto,
@@ -114,6 +119,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Update(
         long id,
@@ -179,6 +186,8 @@ public class EmployeesController(
     [Tags("Employees")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
@@ -216,12 +225,14 @@ public class EmployeesController(
 
 
     // ============================================
-    // TITLE (CRUD)
+    // Title (CRUD)
     // ============================================
     // 1. Получить всю историю должностей
     [HttpGet("{employeeId}/titles")]
     [Tags("Titles")]
     [ProducesResponseType(typeof(List<TitleDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetTitles(
         long employeeId,
         CancellationToken cancellationToken)
@@ -236,6 +247,8 @@ public class EmployeesController(
     [Tags("Titles")]
     [ProducesResponseType(typeof(TitleDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentTitle(
         long employeeId,
         CancellationToken cancellationToken)
@@ -257,6 +270,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(TitleDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignTitle(
         long employeeId,
         [FromBody] CreateTitleDto dto,
@@ -395,6 +410,8 @@ public class EmployeesController(
     [Tags("Titles")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseTitle(
         long employeeId,
         DateOnly fromDate,
@@ -432,6 +449,8 @@ public class EmployeesController(
     [HttpGet("{employeeId}/salaries")]
     [Tags("Salaries")]
     [ProducesResponseType(typeof(List<SalaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetSalaries(long employeeId, CancellationToken cancellationToken)
     {
         var salaries = await _repository.GetSalariesAsync(employeeId, cancellationToken);
@@ -443,6 +462,8 @@ public class EmployeesController(
     [Tags("Salaries")]
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentSalary(long employeeId, CancellationToken cancellationToken)
     {
         var salary = await _repository.GetCurrentSalaryAsync(employeeId, cancellationToken);
@@ -461,6 +482,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignSalary(long employeeId, [FromBody] CreateSalaryDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -486,10 +509,10 @@ public class EmployeesController(
 
         _logger.LogInformation("✅ Назначена зарплата: EmployeeId={EmployeeId}, Amount={Amount}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, newSalary.Amount, newSalary.FromDate, HttpContext.Connection.RemoteIpAddress);
-        
+
         // Инвалидация кэша (CurrentAmount изменился)
         await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
-        
+
         return CreatedAtAction(nameof(GetSalaries), new { employeeId }, resultDto);
     }
 
@@ -499,6 +522,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateSalary(long employeeId, DateOnly fromDate, [FromBody] UpdateSalaryDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -536,6 +561,8 @@ public class EmployeesController(
     [Tags("Salaries")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseSalary(long employeeId, DateOnly fromDate, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseSalaryAsync(employeeId, fromDate, cancellationToken);
@@ -561,6 +588,8 @@ public class EmployeesController(
     [HttpGet("{employeeId}/departments")]
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(List<DepartmentEmployeeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDepartmentEmployees(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetDepartmentEmployeesAsync(employeeId, cancellationToken);
@@ -571,6 +600,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetCurrentDepartmentEmployeeAsync(employeeId, cancellationToken);
@@ -585,6 +616,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignDepartmentEmployee(long employeeId, [FromBody] CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -610,6 +643,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateDepartmentEmployee(long employeeId, [FromBody] UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -633,6 +668,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseDepartmentEmployeeAsync(employeeId, cancellationToken);
@@ -653,6 +690,8 @@ public class EmployeesController(
     [HttpGet("{employeeId}/managed-departments")]
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(List<DepartmentManagerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDepartmentManagers(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetDepartmentManagersAsync(employeeId, cancellationToken);
@@ -663,6 +702,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentDepartmentManager(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetCurrentDepartmentManagerAsync(employeeId, cancellationToken);
@@ -677,6 +718,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignDepartmentManager(long employeeId, [FromBody] CreateDepartmentManagerDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -702,6 +745,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateDepartmentManager(long employeeId, [FromBody] UpdateDepartmentManagerDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -725,6 +770,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseDepartmentManager(long employeeId, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseDepartmentManagerAsync(employeeId, cancellationToken);
@@ -735,7 +782,6 @@ public class EmployeesController(
 
         // Инвалидация кэша
         await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
-
 
         return NoContent();
     }

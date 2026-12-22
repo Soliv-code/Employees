@@ -16,7 +16,8 @@ public class TagOrderDocumentFilter : IDocumentFilter
         "Salaries",
         "Departments",
         "EmployeeDepartments",
-        "DepartmentManagers"//,
+        "DepartmentManagers",
+        "🛠 Dev Tools"           //,
         //"Health" на будущее
     };
 

@@ -3,27 +3,30 @@ using Employees.Application;
 using Employees.Application.Common;
 using Employees.Domain;
 using Employees.Domain.DTOs.Department;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Employees.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Tags("Departments")]
 public class DepartmentsController(
-    IDepartmentRepository _repository, 
+    IDepartmentRepository _repository,
     ILogger<DepartmentsController> _logger) : ControllerBase
 {
+    // ============================================
+    // GET — доступно всем залогиненным (FallbackPolicy)
+    // ============================================
     [HttpGet]
     [ProducesResponseType(typeof(PagedResult<DepartmentDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetAll(
         [FromQuery] int page = 1,
         [FromQuery] int pageSize = 10,
         CancellationToken cancellationToken = default)
     {
-        // Намеренно вызываем невалидную операцию, чтобы поймать исключение:
-        // throw new InvalidOperationException("Тестовый сбой для проверки GlobalExceptionHandler");
-
         var query = new PaginationQuery { Page = page, PageSize = pageSize };
         var result = await _repository.GetPagedAsync(query, cancellationToken);
 
@@ -31,6 +34,9 @@ public class DepartmentsController(
     }
 
     [HttpGet("{id}")]
+    [ProducesResponseType(typeof(DepartmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     public async Task<IActionResult> GetById(string id, CancellationToken cancellationToken)
     {
         var department = await _repository.GetByIdAsync(id, cancellationToken);
@@ -50,14 +56,22 @@ public class DepartmentsController(
             });
         }
 
-        // Маппим Entity в DTO
         var dto = new DepartmentDto(department.Id, department.DeptName);
 
         return Ok(dto);
     }
 
+    // ============================================
+    // WRITE — только HR или admin
+    // ============================================
     [HttpPost]
+    [Authorize(Policy = "HrOrAdmin")]
     [TypeFilter(typeof(ValidationLoggingFilter))]
+    [ProducesResponseType(typeof(DepartmentDto), StatusCodes.Status201Created)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Create([FromBody] CreateDepartmentDto dto, CancellationToken cancellationToken)
     {
         // 1. Проверяем дубликат по ID
@@ -104,7 +118,13 @@ public class DepartmentsController(
     }
 
     [HttpPut("{id}")]
+    [Authorize(Policy = "HrOrAdmin")]
     [TypeFilter(typeof(ValidationLoggingFilter))]
+    [ProducesResponseType(typeof(DepartmentDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status409Conflict)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Update(string id, [FromBody] UpdateDepartmentDto dto, CancellationToken cancellationToken)
     {
         // 1. Проверяем, существует ли департамент с таким ID
@@ -154,6 +174,11 @@ public class DepartmentsController(
     }
 
     [HttpDelete("{id}")]
+    [Authorize(Policy = "HrOrAdmin")]
+    [ProducesResponseType(StatusCodes.Status204NoContent)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> Delete(string id, CancellationToken cancellationToken)
     {
         // 1. Проверяем, существует ли департамент

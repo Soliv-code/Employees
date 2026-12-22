@@ -2,26 +2,24 @@
 using Employees.Application.Common;
 using Employees.Application.Services;
 using Employees.Domain;
-using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
-using Employees.Domain.DTOs.Salary;
-using Employees.Domain.DTOs.Title;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Employees.API.Controllers;
 
 [Route("api/[controller]")]
 [ApiController]
+[Tags("Employees")]
+[Authorize(Policy = "HrOrAdmin")]
 public class EmployeesController(
     IEmployeeRepository _repository,
     ILogger<EmployeesController> _logger,
     ICacheService _cacheService) : ControllerBase
 {
-    // ============================================
-    // EMPLOYEE (CRUD)
-    // ============================================
     [HttpGet]
-    [Tags("Employees")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetAll(
@@ -35,12 +33,12 @@ public class EmployeesController(
     }
 
     [HttpGet("{id}")]
-    [Tags("Employees")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
     {
-        // 🔥 Теперь репозиторий возвращает сразу готовый DTO
         var dto = await _repository.GetByIdAsync(id, cancellationToken);
 
         if (dto is null)
@@ -53,9 +51,10 @@ public class EmployeesController(
     }
 
     [HttpPost]
-    [Tags("Employees")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Create(
         [FromBody] CreateEmployeeDto dto,
@@ -107,10 +106,11 @@ public class EmployeesController(
     }
 
     [HttpPut("{id}")]
-    [Tags("Employees")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Update(
         long id,
@@ -168,14 +168,14 @@ public class EmployeesController(
 
         // 🔥 Получаем полное представление с CurrentTitle
         var resultDto = await _repository.GetByIdAsync(id, cancellationToken);
-
         return Ok(resultDto);
     }
 
     [HttpDelete("{id}")]
-    [Tags("Employees")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> Delete(long id, CancellationToken cancellationToken)
     {
@@ -210,227 +210,236 @@ public class EmployeesController(
 
         return NoContent();
     }
-
-
     // ============================================
-    // TITLE (CRUD)
+    // Title (CRUD)
     // ============================================
-
-    // 1. Получить всю историю должностей
-    [HttpGet("{employeeId}/titles")]
-    [Tags("Titles")]
-    [ProducesResponseType(typeof(List<TitleDto>), StatusCodes.Status200OK)]
-    public async Task<IActionResult> GetTitles(
-        long employeeId,
-        CancellationToken cancellationToken)
-    {
-        var titles = await _repository.GetTitlesAsync(employeeId, cancellationToken);
-        return Ok(titles);
-    }
-
-    // 2. Получить текущую активную должность
-    // ВАЖНО: Этот маршрут должен быть ВЫШЕ маршрута с {fromDate}, чтобы "current" не воспринялся как дата
-    [HttpGet("{employeeId}/titles/current")]
-    [Tags("Titles")]
-    [ProducesResponseType(typeof(TitleDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> GetCurrentTitle(
-        long employeeId,
-        CancellationToken cancellationToken)
-    {
-        var title = await _repository.GetCurrentTitleAsync(employeeId, cancellationToken);
-
-        if (title is null)
-        {
-            _logger.LogWarning("⚠️ Текущая должность не найдена: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}", employeeId, HttpContext.Connection.RemoteIpAddress);
-            return NotFound(new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Current Title Not Found", Detail = $"Employee with id '{employeeId}' has no active title" });
-        }
-
-        return Ok(title);
-    }
-
-    // 3. Назначить новую должность (закрывает старую, либо реактивирует архивную)
-    [HttpPost("{employeeId}/titles")]
-    [Tags("Titles")]
-    [ProducesResponseType(typeof(TitleDto), StatusCodes.Status201Created)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> AssignTitle(
-        long employeeId,
-        [FromBody] CreateTitleDto dto,
-        CancellationToken cancellationToken)
-    {
-        // Подсунули кривую должность:
-        if (!ModelState.IsValid)
-        {
-            _logger.LogWarning("⚠️ Ошибка валидации при назначении должности: EmployeeId={EmployeeId}, {Errors}, RemoteIp={RemoteIp}",
-                employeeId,
-                string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)),
-                HttpContext.Connection.RemoteIpAddress);
-
-            // Инвалидация кэша (CurrentTitle изменился)
-            await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
-
-            return BadRequest(new
-                ValidationProblemDetails(ModelState)
-            {
-                Status = StatusCodes.Status400BadRequest,
-                Title = "Validation Error"
-            });
-        }
-
-        // Проверяем, существует ли сотрудник (чтобы не получить ошибку FK от БД)
-        var employee = await _repository.GetByIdAsync(employeeId, cancellationToken);
-
-        if (employee is null)
-        {
-            _logger.LogWarning("⚠️ Попытка назначения должности несуществующему сотруднику: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
-                employeeId, HttpContext.Connection.RemoteIpAddress);
-
-            return NotFound(
-                new ProblemDetails
-                {
-                    Status = StatusCodes.Status404NotFound,
-                    Title = "Employee Not Found",
-                    Detail = $"Employee with id '{employeeId}' does not exist"
-                }
-            );
-        }
-
-        var newTitle = await _repository.AssignTitleAsync(employeeId, dto, cancellationToken);
-
-        _logger.LogInformation("✅ Назначена должность: EmployeeId={EmployeeId}, Title={Title}, FromDate={FromDate}, RemoteIp={RemoteIp}",
-            employeeId, newTitle.TitleName, newTitle.FromDate, HttpContext.Connection.RemoteIpAddress);
-
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var resultDto = new TitleDto(
-            newTitle.EmployeeId,
-            newTitle.TitleName,
-            newTitle.FromDate,
-            newTitle.ToDate,
-            newTitle.ToDate == null ||
-            newTitle.ToDate == Title.ActiveToDate ||
-            newTitle.ToDate >= today
-        );
-
-        return CreatedAtAction(nameof(GetTitles), new { employeeId }, resultDto);
-    }
-
-    // 4. Исправить ошибку в записи (только для активных)
-    /// Метод `UpdateTitleAsync` закоментирован, т.к. тяжёлая операция которая дублирует DELETE + POST
-    /// А для SoftDelete нужно переделывать схему, а мы делаем это всё на тестовых данных!
-    /// Контроллер тоже будет закоментирован:
     /*
-    [HttpPut("{employeeId}/titles/{fromDate}")]
-    [ProducesResponseType(typeof(TitleDto), StatusCodes.Status200OK)]
-    [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> UpdateTitle(
-        long employeeId, 
-        DateOnly fromDate, 
-        [FromBody] UpdateTitleDto dto, 
-        CancellationToken cancellationToken)
-    {
-        if (!ModelState.IsValid)
-            return BadRequest(
-                new ValidationProblemDetails(ModelState) 
-                { 
-                    Status = StatusCodes.Status400BadRequest, 
-                    Title = "Validation Error" 
-                }
-            );
-
-        try
+        // 1. Получить всю историю должностей
+        [HttpGet("{employeeId}/titles")]
+        [Tags("Titles")]
+        [ProducesResponseType(typeof(List<TitleDto>), StatusCodes.Status200OK)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetTitles(
+            long employeeId,
+            CancellationToken cancellationToken)
         {
-            var updatedTitle = await _repository.UpdateTitleAsync(employeeId, fromDate, dto, cancellationToken);
+            var titles = await _repository.GetTitlesAsync(employeeId, cancellationToken);
+            return Ok(titles);
+        }
 
-            if (updatedTitle is null)
+        // 2. Получить текущую активную должность
+        // ВАЖНО: Этот маршрут должен быть ВЫШЕ маршрута с {fromDate}, чтобы "current" не воспринялся как дата
+        [HttpGet("{employeeId}/titles/current")]
+        [Tags("Titles")]
+        [ProducesResponseType(typeof(TitleDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> GetCurrentTitle(
+            long employeeId,
+            CancellationToken cancellationToken)
+        {
+            var title = await _repository.GetCurrentTitleAsync(employeeId, cancellationToken);
+
+            if (title is null)
             {
+                _logger.LogWarning("⚠️ Текущая должность не найдена: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}", employeeId, HttpContext.Connection.RemoteIpAddress);
+                return NotFound(new ProblemDetails { Status = StatusCodes.Status404NotFound, Title = "Current Title Not Found", Detail = $"Employee with id '{employeeId}' has no active title" });
+            }
+
+            return Ok(title);
+        }
+
+        // 3. Назначить новую должность (закрывает старую, либо реактивирует архивную)
+        [HttpPost("{employeeId}/titles")]
+        [Tags("Titles")]
+        [ProducesResponseType(typeof(TitleDto), StatusCodes.Status201Created)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> AssignTitle(
+            long employeeId,
+            [FromBody] CreateTitleDto dto,
+            CancellationToken cancellationToken)
+        {
+            // Подсунули кривую должность:
+            if (!ModelState.IsValid)
+            {
+                _logger.LogWarning("⚠️ Ошибка валидации при назначении должности: EmployeeId={EmployeeId}, {Errors}, RemoteIp={RemoteIp}",
+                    employeeId,
+                    string.Join("; ", ModelState.Values.SelectMany(v => v.Errors).Select(e => e.ErrorMessage)),
+                    HttpContext.Connection.RemoteIpAddress);
+
+                // Инвалидация кэша (CurrentTitle изменился)
+                await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
+
+                return BadRequest(new
+                    ValidationProblemDetails(ModelState)
+                {
+                    Status = StatusCodes.Status400BadRequest,
+                    Title = "Validation Error"
+                });
+            }
+
+            // Проверяем, существует ли сотрудник (чтобы не получить ошибку FK от БД)
+            var employee = await _repository.GetByIdAsync(employeeId, cancellationToken);
+
+            if (employee is null)
+            {
+                _logger.LogWarning("⚠️ Попытка назначения должности несуществующему сотруднику: EmployeeId={EmployeeId}, RemoteIp={RemoteIp}",
+                    employeeId, HttpContext.Connection.RemoteIpAddress);
+
                 return NotFound(
-                    new ProblemDetails 
-                    { 
-                        Status = StatusCodes.Status404NotFound, 
-                        Title = "Title Not Found", 
-                        Detail = $"Title record not found for EmployeeId='{employeeId}' and FromDate='{fromDate}'" 
+                    new ProblemDetails
+                    {
+                        Status = StatusCodes.Status404NotFound,
+                        Title = "Employee Not Found",
+                        Detail = $"Employee with id '{employeeId}' does not exist"
                     }
                 );
             }
 
-            _logger.LogInformation("✏️ Должность обновлена: EmployeeId={EmployeeId}, Title={Title}", 
-                employeeId, 
-                updatedTitle.TitleName);
+            var newTitle = await _repository.AssignTitleAsync(employeeId, dto, cancellationToken);
+
+            _logger.LogInformation("✅ Назначена должность: EmployeeId={EmployeeId}, Title={Title}, FromDate={FromDate}, RemoteIp={RemoteIp}",
+                employeeId, newTitle.TitleName, newTitle.FromDate, HttpContext.Connection.RemoteIpAddress);
 
             var today = DateOnly.FromDateTime(DateTime.Now);
             var resultDto = new TitleDto(
-                updatedTitle.EmployeeId, 
-                updatedTitle.TitleName, 
-                updatedTitle.FromDate, 
-                updatedTitle.ToDate, 
-                updatedTitle.ToDate == null ||
-                updatedTitle.ToDate == Title.ActiveToDate ||
-                updatedTitle.ToDate >= today
+                newTitle.EmployeeId,
+                newTitle.TitleName,
+                newTitle.FromDate,
+                newTitle.ToDate,
+                newTitle.ToDate == null ||
+                newTitle.ToDate == Title.ActiveToDate ||
+                newTitle.ToDate >= today
             );
 
-            return Ok(resultDto);
+            return CreatedAtAction(nameof(GetTitles), new { employeeId }, resultDto);
         }
-        catch (InvalidOperationException ex)
-        {
-            _logger.LogWarning("⚠️ Бизнес-правило: {Message}", ex.Message);
-            return BadRequest(
-                new ProblemDetails 
-                { 
-                    Status = StatusCodes.Status400BadRequest, 
-                    Title = "Business Rule Violation", 
-                    Detail = ex.Message 
-                }
-            );
-        }
-    }
-    */
 
-    // 5. Снять должность (установить to_date)
-    [HttpDelete("{employeeId}/titles/{fromDate}")]
-    [Tags("Titles")]
-    [ProducesResponseType(StatusCodes.Status204NoContent)]
-    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
-    public async Task<IActionResult> CloseTitle(
-        long employeeId,
-        DateOnly fromDate,
-        CancellationToken cancellationToken)
-    {
-        var closed = await _repository.CloseTitleAsync(employeeId, fromDate, cancellationToken);
+        // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
+        // 4. Исправить ошибку в записи (только для активных)
+        /// Метод `UpdateTitleAsync` закоментирован, т.к. тяжёлая операция которая дублирует DELETE + POST
+        /// А для SoftDelete нужно переделывать схему, а мы делаем это всё на тестовых данных!
+        /// Контроллер тоже будет закоментирован:
 
-        if (!closed)
+        [HttpPut("{employeeId}/titles/{fromDate}")]
+        [ProducesResponseType(typeof(TitleDto), StatusCodes.Status200OK)]
+        [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        public async Task<IActionResult> UpdateTitle(
+            long employeeId, 
+            DateOnly fromDate, 
+            [FromBody] UpdateTitleDto dto, 
+            CancellationToken cancellationToken)
         {
-            _logger.LogWarning("⚠️ Не удалось снять должность: EmployeeId={EmployeeId}, FromDate={FromDate} (возможно, не найдена или уже закрыта), RemoteIp={RemoteIp}",
-                employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
-            return NotFound(
-                new ProblemDetails
+            if (!ModelState.IsValid)
+                return BadRequest(
+                    new ValidationProblemDetails(ModelState) 
+                    { 
+                        Status = StatusCodes.Status400BadRequest, 
+                        Title = "Validation Error" 
+                    }
+                );
+
+            try
+            {
+                var updatedTitle = await _repository.UpdateTitleAsync(employeeId, fromDate, dto, cancellationToken);
+
+                if (updatedTitle is null)
                 {
-                    Status = StatusCodes.Status404NotFound,
-                    Title = "Title Not Found or Already Closed",
-                    Detail = $"Could not close title for EmployeeId='{employeeId}' and FromDate='{fromDate}'"
+                    return NotFound(
+                        new ProblemDetails 
+                        { 
+                            Status = StatusCodes.Status404NotFound, 
+                            Title = "Title Not Found", 
+                            Detail = $"Title record not found for EmployeeId='{employeeId}' and FromDate='{fromDate}'" 
+                        }
+                    );
                 }
-            );
+
+                _logger.LogInformation("✏️ Должность обновлена: EmployeeId={EmployeeId}, Title={Title}", 
+                    employeeId, 
+                    updatedTitle.TitleName);
+
+                var today = DateOnly.FromDateTime(DateTime.Now);
+                var resultDto = new TitleDto(
+                    updatedTitle.EmployeeId, 
+                    updatedTitle.TitleName, 
+                    updatedTitle.FromDate, 
+                    updatedTitle.ToDate, 
+                    updatedTitle.ToDate == null ||
+                    updatedTitle.ToDate == Title.ActiveToDate ||
+                    updatedTitle.ToDate >= today
+                );
+
+                return Ok(resultDto);
+            }
+            catch (InvalidOperationException ex)
+            {
+                _logger.LogWarning("⚠️ Бизнес-правило: {Message}", ex.Message);
+                return BadRequest(
+                    new ProblemDetails 
+                    { 
+                        Status = StatusCodes.Status400BadRequest, 
+                        Title = "Business Rule Violation", 
+                        Detail = ex.Message 
+                    }
+                );
+            }
         }
+        // !!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!!
 
-        _logger.LogInformation("🗑️ Должность снята (закрыта): EmployeeId={EmployeeId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
-            employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
+        // 5. Снять должность (установить to_date)
+        [HttpDelete("{employeeId}/titles/{fromDate}")]
+        [Tags("Titles")]
+        [ProducesResponseType(StatusCodes.Status204NoContent)]
+        [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+        [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+        [ProducesResponseType(StatusCodes.Status403Forbidden)]
+        public async Task<IActionResult> CloseTitle(
+            long employeeId,
+            DateOnly fromDate,
+            CancellationToken cancellationToken)
+        {
+            var closed = await _repository.CloseTitleAsync(employeeId, fromDate, cancellationToken);
 
-        // Инвалидация кэша (CurrentTitle изменился)
-        await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
+            if (!closed)
+            {
+                _logger.LogWarning("⚠️ Не удалось снять должность: EmployeeId={EmployeeId}, FromDate={FromDate} (возможно, не найдена или уже закрыта), RemoteIp={RemoteIp}",
+                    employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
+                return NotFound(
+                    new ProblemDetails
+                    {
+                        Status = StatusCodes.Status404NotFound,
+                        Title = "Title Not Found or Already Closed",
+                        Detail = $"Could not close title for EmployeeId='{employeeId}' and FromDate='{fromDate}'"
+                    }
+                );
+            }
 
-        return NoContent();
-    }
+            _logger.LogInformation("🗑️ Должность снята (закрыта): EmployeeId={EmployeeId}, FromDate={FromDate}, RemoteIp={RemoteIp}",
+                employeeId, fromDate, HttpContext.Connection.RemoteIpAddress);
 
+            // Инвалидация кэша (CurrentTitle изменился)
+            await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
+
+            return NoContent();
+        }
+        */
     // ==========================================
     // Salaries (CRUD)
     // ==========================================
-
+    /*
     // 1. Получить всю историю зарплат сотрудника, отсортированную от новой к старой
     [HttpGet("{employeeId}/salaries")]
     [Tags("Salaries")]
     [ProducesResponseType(typeof(List<SalaryDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetSalaries(long employeeId, CancellationToken cancellationToken)
     {
         var salaries = await _repository.GetSalariesAsync(employeeId, cancellationToken);
@@ -442,6 +451,8 @@ public class EmployeesController(
     [Tags("Salaries")]
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentSalary(long employeeId, CancellationToken cancellationToken)
     {
         var salary = await _repository.GetCurrentSalaryAsync(employeeId, cancellationToken);
@@ -460,6 +471,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignSalary(long employeeId, [FromBody] CreateSalaryDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -485,10 +498,10 @@ public class EmployeesController(
 
         _logger.LogInformation("✅ Назначена зарплата: EmployeeId={EmployeeId}, Amount={Amount}, FromDate={FromDate}, RemoteIp={RemoteIp}",
             employeeId, newSalary.Amount, newSalary.FromDate, HttpContext.Connection.RemoteIpAddress);
-        
+
         // Инвалидация кэша (CurrentAmount изменился)
         await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
-        
+
         return CreatedAtAction(nameof(GetSalaries), new { employeeId }, resultDto);
     }
 
@@ -498,6 +511,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(SalaryDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateSalary(long employeeId, DateOnly fromDate, [FromBody] UpdateSalaryDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid)
@@ -535,6 +550,8 @@ public class EmployeesController(
     [Tags("Salaries")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseSalary(long employeeId, DateOnly fromDate, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseSalaryAsync(employeeId, fromDate, cancellationToken);
@@ -553,13 +570,16 @@ public class EmployeesController(
 
         return NoContent();
     }
-
+    */
     // ==========================================
     // DepartmentEmployee (CRUD)
     // ==========================================
+    /*
     [HttpGet("{employeeId}/departments")]
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(List<DepartmentEmployeeDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDepartmentEmployees(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetDepartmentEmployeesAsync(employeeId, cancellationToken);
@@ -570,6 +590,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetCurrentDepartmentEmployeeAsync(employeeId, cancellationToken);
@@ -584,6 +606,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignDepartmentEmployee(long employeeId, [FromBody] CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -609,6 +633,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(DepartmentEmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateDepartmentEmployee(long employeeId, [FromBody] UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -632,6 +658,8 @@ public class EmployeesController(
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseDepartmentEmployee(long employeeId, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseDepartmentEmployeeAsync(employeeId, cancellationToken);
@@ -645,13 +673,16 @@ public class EmployeesController(
 
         return NoContent();
     }
-
+    */
     // ==========================================
     // DepartmentManager (CRUD)
     // ==========================================
+    /*
     [HttpGet("{employeeId}/managed-departments")]
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(List<DepartmentManagerDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetDepartmentManagers(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetDepartmentManagersAsync(employeeId, cancellationToken);
@@ -662,6 +693,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> GetCurrentDepartmentManager(long employeeId, CancellationToken cancellationToken)
     {
         var result = await _repository.GetCurrentDepartmentManagerAsync(employeeId, cancellationToken);
@@ -676,6 +709,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status201Created)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> AssignDepartmentManager(long employeeId, [FromBody] CreateDepartmentManagerDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -701,6 +736,8 @@ public class EmployeesController(
     [ProducesResponseType(typeof(DepartmentManagerDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ValidationProblemDetails), StatusCodes.Status400BadRequest)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> UpdateDepartmentManager(long employeeId, [FromBody] UpdateDepartmentManagerDto dto, CancellationToken cancellationToken)
     {
         if (!ModelState.IsValid) return BadRequest(new ValidationProblemDetails(ModelState));
@@ -724,6 +761,8 @@ public class EmployeesController(
     [Tags("DepartmentManagers")]
     [ProducesResponseType(StatusCodes.Status204NoContent)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
     public async Task<IActionResult> CloseDepartmentManager(long employeeId, CancellationToken cancellationToken)
     {
         var closed = await _repository.CloseDepartmentManagerAsync(employeeId, cancellationToken);
@@ -735,8 +774,7 @@ public class EmployeesController(
         // Инвалидация кэша
         await _cacheService.InvalidateEmployeeTreeCacheAsync(employeeId);
 
-
         return NoContent();
     }
-
+    */
 }

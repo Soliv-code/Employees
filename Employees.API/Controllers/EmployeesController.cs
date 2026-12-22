@@ -6,6 +6,7 @@ using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
 using Employees.Domain.DTOs.Title;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 
 namespace Employees.API.Controllers;
@@ -19,9 +20,11 @@ public class EmployeesController(
 {
     // ============================================
     // EMPLOYEE (CRUD)
-    // ============================================
+    // ============================================ 
     [HttpGet]
     [Tags("Employees")]
+    [Authorize(Roles = "hr")]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
     [ProducesResponseType(typeof(PagedResult<EmployeeDto>), StatusCodes.Status200OK)]
     [ProducesResponseType(StatusCodes.Status500InternalServerError)]
     public async Task<IActionResult> GetAll(
@@ -215,7 +218,6 @@ public class EmployeesController(
     // ============================================
     // TITLE (CRUD)
     // ============================================
-
     // 1. Получить всю историю должностей
     [HttpGet("{employeeId}/titles")]
     [Tags("Titles")]
@@ -426,7 +428,6 @@ public class EmployeesController(
     // ==========================================
     // Salaries (CRUD)
     // ==========================================
-
     // 1. Получить всю историю зарплат сотрудника, отсортированную от новой к старой
     [HttpGet("{employeeId}/salaries")]
     [Tags("Salaries")]
@@ -556,7 +557,7 @@ public class EmployeesController(
 
     // ==========================================
     // DepartmentEmployee (CRUD)
-    // ==========================================
+    // ==========================================    
     [HttpGet("{employeeId}/departments")]
     [Tags("EmployeeDepartments")]
     [ProducesResponseType(typeof(List<DepartmentEmployeeDto>), StatusCodes.Status200OK)]

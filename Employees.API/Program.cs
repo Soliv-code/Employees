@@ -6,7 +6,7 @@ using Employees.Application.Services;
 using Employees.Infrastructure.Repositories;
 using Employees.Infrastructure.Services;
 using Microsoft.AspNetCore.Mvc;
-using StackExchange.Redis;
+using Microsoft.OpenApi;
 
 // Устанавливаем кодировку UTF8 для отображения emoji в консоли
 Console.OutputEncoding = System.Text.Encoding.UTF8;
@@ -17,7 +17,6 @@ var builder = WebApplication.CreateBuilder(args);
 // ЛОГИРОВАНИЕ
 // ========================================================
 builder.AddSerilog();
-
 // ========================================================
 // РЕГИСТРАЦИЯ ЗАВИСИМОСТЕЙ (DI)
 // ========================================================
@@ -41,7 +40,6 @@ builder.Services.AddControllers(options =>
 // Регистрируем сам фильтр в DI-контейнере (scoped = один экземпляр на запрос)
 builder.Services.AddScoped<PaginationValidationFilter>();
 builder.Services.AddScoped<ValidationLoggingFilter>();
-
 
 builder.Services.AddSwaggerDocumentation();
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
@@ -81,6 +79,78 @@ builder.Services.AddStackExchangeRedisCache(options =>
 // Регистрируем наш сервис-обёртку
 builder.Services.AddSingleton<ICacheService, CacheService>();
 
+// ========================================================
+// JWT AUTHENTICATION + AUTHORIZATION (Keycloak)
+// ========================================================
+/*
+builder.Services.AddAuthentication("Bearer")
+    .AddJwtBearer("Bearer", options =>
+    {
+        options.Authority = "http://localhost:8080/realms/employees";
+        options.RequireHttpsMetadata = false;
+        options.Audience = "employees-api";
+
+        // Критично для Keycloak: отключаем переименование claim'ов
+        // (иначе realm_access может потеряться/переименоваться)
+        options.MapInboundClaims = false;
+
+        // Достаём роли из realm_access.roles и кладём как ClaimTypes.Role
+        options.Events = new JwtBearerEvents
+        {
+            OnTokenValidated = context =>
+            {
+                var realmAccessClaim = context.Principal?.FindFirst("realm_access");
+                if (realmAccessClaim is not null)
+                {
+                    using var json = JsonDocument.Parse(realmAccessClaim.Value);
+                    if (json.RootElement.TryGetProperty("roles", out var rolesElement)
+                        && rolesElement.ValueKind == JsonValueKind.Array)
+                    {
+                        foreach (var role in rolesElement.EnumerateArray())
+                        {
+                            var roleValue = role.GetString();
+                            if (!string.IsNullOrEmpty(roleValue))
+                            {
+                                context.Principal!.AddIdentity(new ClaimsIdentity(new[]
+                                {
+                                    new Claim(ClaimTypes.Role, roleValue)
+                                }));
+                            }
+                        }
+                    }
+                }
+                return Task.CompletedTask;
+            }
+        };
+    });
+
+builder.Services.AddAuthorization();
+*/
+builder.Services.AddKeycloakAuthentication(builder.Configuration);
+
+// ========================================================
+// SWAGGER: добавляем схему Bearer к существующей конфигурации
+// (делегаты AddSwaggerGen накапливаются, конфликта нет)
+// ========================================================
+builder.Services.AddSwaggerGen(c =>
+{
+    // 1. Определяем схему "Bearer"
+    c.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
+    {
+        Name = "Authorization",
+        Type = SecuritySchemeType.Http,
+        Scheme = "bearer",
+        BearerFormat = "JWT",
+        In = ParameterLocation.Header,
+        Description = "Введите 'Bearer ' [пробел] и затем ваш JWT токен."
+    });
+
+    // 2. Подключаем схему ко всем endpoints
+    c.AddSecurityRequirement(document => new OpenApiSecurityRequirement
+    {
+        [new OpenApiSecuritySchemeReference("Bearer", document)] = []
+    });
+});
 
 // ========================================================
 // HTTP-PIPELINE
@@ -90,6 +160,7 @@ var app = builder.Build();
 app.UseSwaggerDocumentation();
 app.UseExceptionHandler();
 app.UseHttpsRedirection();
+app.UseAuthentication();
 app.UseAuthorization();
 app.MapControllers();
 
@@ -99,20 +170,5 @@ app.MapControllers();
 await app.CheckDatabaseConnectionAsync();  // Критично — падаем при ошибке
 await app.CheckSeqConnectionAsync();       // Не критично — только warning
 await app.CheckRedisConnectionAsync();     // Не критично — только warning
-
-
-// ВРЕМЕННАЯ ПРОВЕРКА (потом уберём или оформим как Health Check)
-/*
-var cache = app.Services.GetRequiredService<Microsoft.Extensions.Caching.Distributed.IDistributedCache>();
-await cache.SetStringAsync("test:ping", "pong", new Microsoft.Extensions.Caching.Distributed.DistributedCacheEntryOptions
-{
-    AbsoluteExpirationRelativeToNow = TimeSpan.FromSeconds(10)
-});
-Console.WriteLine("✅ Redis connection OK");
-*/
-
-// HEALTH CHECKS ENDPOINT || Раскоментируем когда будет инфраструктура!
-//app.MapHealthChecks("/health");
-
 
 app.Run();

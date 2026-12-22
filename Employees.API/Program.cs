@@ -128,6 +128,13 @@ builder.Services.AddAuthorization();
 */
 builder.Services.AddKeycloakAuthentication(builder.Configuration);
 
+
+builder.Services.AddHttpClient("Keycloak", client =>
+{
+    var keycloakSection = builder.Configuration.GetSection("Keycloak");
+    var internalUrl = keycloakSection["InternalUrl"] ?? "http://localhost:8080/realms/employees";
+    client.BaseAddress = new Uri($"{internalUrl}/protocol/openid-connect/");
+});
 // ========================================================
 // SWAGGER: добавляем схему Bearer к существующей конфигурации
 // (делегаты AddSwaggerGen накапливаются, конфликта нет)

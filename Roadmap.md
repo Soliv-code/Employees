@@ -4,7 +4,7 @@
 
 **Employees API** — это современный RESTful API для управления данными сотрудников, подразделений, должностей и зарплат с отслеживанием исторических (темпоральных) изменений. Построен на .NET 11, PostgreSQL 17 и принципах Clean Architecture.
 
-**Цель:** Создать production-ready API корпоративного уровня, демонстрирующее продвинутые навыки backend-разработки, включая управление темпоральными данными, структурированное логирование, распределённое кэширование и современные возможности C#.
+**Цель:** Создать production-ready API корпоративного уровня, демонстрирующее продвинутые навыки backend-разработки, включая управление темпоральными данными, структурированное логирование, распределённое кэширование, корпоративную аутентификацию и современные возможности C#.
 
 ---
 
@@ -110,33 +110,63 @@
   - **Edge case:** 404-ответы не кэшируются (корректное поведение)
   - **InstanceName:** префикс `EmployeesAPI:` для изоляции ключей в общем Redis
   - **Health check:** проверка Redis при старте приложения
-- [ ] **Аутентификация Keycloak** - Корпоративная безопасность
-  - [x] Keycloak 26.0 в Docker Compose (start-dev, своя БД `keycloak`)
-  - [x] Admin Console доступен на :8080, схема инициализирована Liquibase
-  - [ ] Создание Realm `employees` + Client `employees-api`
-  - [ ] Настройка ролей (HR, Admin, Employee)
-  - [ ] JWT-валидация в ASP.NET Core (JwtBearer)
-  - [ ] Защита эндпоинтов через [Authorize(Roles = "...")]
+
+- [x] **Аутентификация Keycloak** - Корпоративная безопасность ✅
+  - **Инфраструктура:**
+    - Keycloak 26.0 в Docker Compose (start-dev, своя БД `keycloak`)
+    - Admin Console доступен на :8080, схема инициализирована Liquibase
+    - Realm `employees` + Client `employees-api` (confidential, service accounts)
+    - Audience mapper: добавляет `employees-api` в claim `aud` токена
+  - **Роли и пользователи:**
+    - Realm roles: `admin`, `hr`, `employee`
+    - Тестовые пользователи: `adminuser` (admin), `testuser` (hr), `regularuser` (employee)
+  - **JWT-валидация в ASP.NET Core:**
+    - `AuthenticationExtensions.AddKeycloakAuthentication()` — extension method для чистой конфигурации
+    - `JwtBearer` с валидацией issuer, audience, lifetime, signing key
+    - `MapInboundClaims = false` — отключает переименование claim'ов .NET (критично для Keycloak)
+    - **Извлечение ролей из `realm_access`:** хук `OnTokenValidated` парсит JSON и добавляет роли как `ClaimTypes.Role`
+  - **Политики авторизации:**
+    - `HrOrAdmin` — для операций с персональными данными (Employees, Salaries, Titles, DepartmentEmployee, DepartmentManager)
+    - `AdminOnly` — для dev-эндпоинта `/api/auth/get-token`
+    - `FallbackPolicy` — требует аутентификации для всех endpoints по умолчанию
+  - **Auth endpoints:**
+    - `POST /api/auth/login` — боевой login (принимает username/password, возвращает JWT)
+    - `POST /api/auth/refresh` — обновление access_token через refresh_token
+    - `POST /api/auth/logout` — инвалидация refresh_token в Keycloak (завершение сессии)
+    - `POST /api/auth/get-token` — dev-эндпоинт для быстрого получения токена (только admin)
+  - **DTOs:** `LoginRequest`, `RefreshTokenRequest`, `LogoutRequest` в `Domain/DTOs/Auth/`
+  - **IHttpClientFactory:** правильная работа с HTTP (вместо `new HttpClient()`)
+  - **Защита endpoints:**
+    - `EmployeesController` — весь класс под `HrOrAdmin` (персональные данные)
+    - `DepartmentsController` — GET открыт для всех залогиненных (FallbackPolicy), POST/PUT/DELETE под `HrOrAdmin`
+    - `EmployeeTitlesController`, `EmployeeSalariesController`, `EmployeeDepartmentsController`, `EmployeeManagedDepartmentsController` — все под `HrOrAdmin`
+  - **Тестирование RBAC:**
+    - `adminuser` → проходит везде, где `HrOrAdmin` ✅
+    - `testuser` (hr) → проходит везде, где `HrOrAdmin` ✅
+    - `regularuser` (employee) → 403 на write-операциях, 200 на GET Departments ✅
+
 - [ ] **Улучшения структурированного логирования**
   - Correlation IDs для трассировки запросов
   - Аудит-трейл для чувствительных операций
   - Агрегация логов с дашбордами Seq
+
 - [ ] **Нагрузочное тестирование (k6)** - Демонстрация эффективности архитектуры
   - Скрипт для сравнения RPS и p95 latency: "Без кэша" vs "С Redis-кэшем"
   - Красивые графики из отчёта k6 для README.md
-  - Доказательство того, что кэш снижает нагрузку на PostgreSQL и ускоряет ответ API  
+  - Доказательство того, что кэш снижает нагрузку на PostgreSQL и ускоряет ответ API
 
 **Почему это важно:**
 - **Масштабируемость:** Redis обрабатывает read-heavy нагрузки, снижая нагрузку на PostgreSQL
 - **Умная инвалидация:** демонстрирует понимание trade-offs между простотой и эффективностью
 - **Чистая архитектура:** `CacheService` не знает о доменной модели — инвалидация через префиксы
 - **Безопасность:** Keycloak — индустриальный стандарт управления идентификацией
+- **RBAC:** разделение прав между admin, hr и employee — production-ready модель
 - **Наблюдаемость:** Correlation IDs помогают отлаживать проблемы в продакшене
 - **Соответствие:** Аудит-трейл соответствует регуляторным требованиям
 
 ---
 
-### Фаза 4: Фронтенд (опционально) 🖥️
+### Фаза 4: Фронтенд 🖥️
 
 **Статус:** Запланировано
 
@@ -167,6 +197,7 @@
   - Настройка локальной разработки (Docker Compose)
   - Объяснение паттерна темпоральных данных
   - Описание стратегии кэширования и инвалидации
+  - Описание модели аутентификации и RBAC
 - [ ] **Roadmap.md** - Этот файл!
   - Показать эволюцию проекта
   - Продемонстрировать архитектурное мышление
@@ -257,6 +288,38 @@
 - **Чистая архитектура:** `CacheService` не знает о доменной модели — работает только с ключами
 - **Компромисс:** `KEYS` блокирует Redis в больших инсталляциях; для highload нужен `SCAN` + Lua-скрипт или версионирование
 
+### 8. Resource-specific Controllers (вместо God Controller)
+
+**Решение:** Разделение монолитного `EmployeesController` (20+ методов) на 5 ресурсных контроллеров
+
+**Почему:**
+- **SRP:** каждый контроллер отвечает за один ресурс
+- **Читаемость:** ~120 строк вместо ~600
+- **Маршруты:** `[Route("api/Employees/{employeeId}/titles")]` на классе — явно и понятно
+- **Меньше конфликтов при мерже:** разные файлы для разных ресурсов
+- **Легче тестировать:** моки для одного ресурса, а не для всего
+
+**Структура:**
+```
+Employees.API/Controllers/
+├── EmployeesController.cs → /api/Employees (CRUD сотрудника)
+├── EmployeeTitlesController.cs → /api/Employees/{employeeId}/titles
+├── EmployeeSalariesController.cs → /api/Employees/{employeeId}/salaries
+├── EmployeeDepartmentsController.cs → /api/Employees/{employeeId}/departments
+├── EmployeeManagedDepartmentsController.cs → /api/Employees/{employeeId}/managed-departments
+└── DepartmentsController.cs → /api/Departments (справочник)
+```
+
+### 9. Extension Method для аутентификации
+
+**Решение:** Вынос конфигурации Keycloak в `AuthenticationExtensions.AddKeycloakAuthentication()`
+
+**Почему:**
+- **Переиспользуемость:** можно применить в другом проекте одной строкой
+- **Fail Fast:** явная проверка конфигурации при старте (`throw` если нет ключей)
+- **Чистый Program.cs:** одна строка вместо 30+ строк конфигурации
+- **Тестируемость:** легко замокать в интеграционных тестах
+
 ---
 
 ## 🛠️ Технологический стек
@@ -266,6 +329,7 @@
 - **ASP.NET Core** - RESTful API фреймворк
 - **EF Core 9** - ORM с поддержкой PostgreSQL
 - **Npgsql 8+** - PostgreSQL провайдер с поддержкой enum
+- **IHttpClientFactory** - Правильная работа с HTTP (вместо `new HttpClient()`)
 
 ### База данных
 - **PostgreSQL 17** - Реляционная база данных с продвинутыми возможностями
@@ -283,19 +347,26 @@
 - **Microsoft.Extensions.Caching.StackExchangeRedis** - Интеграция с `IDistributedCache`
 - **IConnectionMultiplexer** - Прямой доступ для `RemoveByPrefixAsync`
 
+### Безопасность
+- **Keycloak 26.0** - Управление идентификацией и доступом
+- **JWT (RS256)** - Токены с подписью RSA
+- **RBAC** - Ролевая модель (admin, hr, employee)
+- **OAuth 2.0 / OIDC** - Стандартные протоколы
+
 ### Документация API
 - **Swashbuckle** - Генерация OpenAPI/Swagger
-- **Кастомный DocumentFilter** - Упорядочивание секций
+- **Кастомный DocumentFilter** - Упорядочивание секций + emoji-иконки (TODO)
 - **Атрибут [Tags]** - Группировка эндпоинтов
+- **Bearer Security Scheme** - Кнопка Authorize в Swagger UI
 
 ### Инфраструктура
 - **Docker** - Контейнеризация
-- **Docker Compose** - Локальная среда разработки (PostgreSQL + Redis + Seq)
+- **Docker Compose** - Локальная среда разработки (PostgreSQL + Redis + Seq + Keycloak)
 - **Health Checks** - Проверка инфраструктуры при старте
 
 ### Будущие технологии
 - ~~**Redis**~~ ✅ Реализовано в Фазе 3
-- **Keycloak** - Управление идентификацией и доступом
+- ~~**Keycloak**~~ ✅ Реализовано в Фазе 3
 - **Testcontainers** - Интеграционное тестирование
 - **xUnit** - Фреймворк юнит-тестирования
 - **React/Vue/Angular** - Фронтенд-фреймворк (TBD)
@@ -308,7 +379,7 @@
 |------|--------|------------|
 | Фаза 1: Базовый функционал | ✅ Завершено | 100% |
 | Фаза 2: Корпоративная полировка | 🟡 В процессе | 33% |
-| Фаза 3: Инфраструктура | ✅ Завершено | 100% |
+| Фаза 3: Инфраструктура и безопасность | ✅ Завершено | 100% |
 | Фаза 4: Фронтенд | ⚪ Запланировано | 0% |
 | Фаза 5: Документация | ⚪ Запланировано | 0% |
 
@@ -324,14 +395,21 @@
 - [x] Кэширование работает для Employee и Department репозиториев
 - [x] Кэширование работает для связанных сущностей (Titles, Salaries, DepartmentEmployees, DepartmentManagers)
 - [x] Умная инвалидация кэша при мутациях (Tree invalidation через префиксы)
+- [x] Keycloak JWT-аутентификация работает (login, refresh, logout)
+- [x] RBAC работает (admin/hr проходят, employee получает 403 на write-операциях)
+- [x] Все endpoints защищены (FallbackPolicy + явные политики)
+- [x] God Controller разбит на 5 ресурсных контроллеров
 
 ### Нефункциональные
 - [ ] Время отклика < 200ms для операций чтения
 - [ ] 100% покрытие интеграционными тестами для темпоральной логики
 - [ ] 100% покрытие интеграционными тестами для кэширования
+- [ ] 100% покрытие интеграционными тестами для аутентификации
 - [ ] Нулевые магические строки в обработке ошибок
 - [x] Health checks проходят в продакшене
 - [x] Кэш hit-rate > 80% для read-heavy операций
+- [x] JWT-токены валидируются (issuer, audience, lifetime, signing key)
+- [x] Роли извлекаются из `realm_access` и маппятся на `ClaimTypes.Role`
 
 ### Документация
 - [ ] README чётко объясняет архитектуру
@@ -346,6 +424,6 @@ MIT License - см. файл LICENSE для деталей
 
 ---
 
-**Последнее обновление:** 21 декабря 2026
+**Последнее обновление:** 22 декабря 2026
 
 **Следующая веха:** Реализация паттерна Result<T, E> для типобезопасной обработки ошибок (Фаза 2)

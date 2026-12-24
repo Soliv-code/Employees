@@ -2,6 +2,7 @@
 using Employees.Application.Common;
 using Employees.Application.Services;
 using Employees.Domain;
+using Employees.Domain.Common;
 using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
@@ -11,7 +12,9 @@ using Microsoft.Extensions.Caching.Distributed;
 
 namespace Employees.Infrastructure.Repositories;
 
-public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cacheService) : IEmployeeRepository
+public class EmployeeRepository(
+    EmployeesDbContext _context, 
+    ICacheService _cacheService) : IEmployeeRepository
 {
     // ============================================
     // Методы для управления сотруднками (Employee)
@@ -63,7 +66,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     }
 
     /// <inheritdoc />
-    public async Task<PagedResult<EmployeeDto>> GetPagedAsync(
+    public async Task<PagedResult<EmployeeDto>?> GetPagedAsync(
         PaginationQuery query, 
         CancellationToken cancellationToken = default)
     {
@@ -80,7 +83,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     }
 
     /// <inheritdoc />
-    public async Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<Result<EmployeeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default)
     {
         var cacheKey = $"employee:{id}";
         var options = new DistributedCacheEntryOptions
@@ -88,27 +91,44 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
             AbsoluteExpirationRelativeToNow = TimeSpan.FromMinutes(10)
         };
 
-        return await _cacheService.GetOrSetAsync(
+        // Лямбда теперь возвращает Result<EmployeeDto>, а не EmployeeDto?
+        var result = await _cacheService.GetOrSetAsync(
             cacheKey,
-            () => _context.Employees
-                .AsNoTracking()
-                .Where(e => e.Id == id)
-                .Select(e => new EmployeeDto(
-                    e.Id,
-                    e.BirthDate,
-                    e.FirstName,
-                    e.LastName,
-                    e.Gender.ToString(),
-                    e.HireDate,
-                    e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
-                            .Select(t => t.TitleName)
-                            .FirstOrDefault(),
-                    e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
-                            .Select(s => s.Amount)
-                            .FirstOrDefault()
-                ))
-                .FirstOrDefaultAsync(cancellationToken),
+            async () =>
+            {
+                // Твоя оригинальная проекция в DTO (сохраняем!)
+                var dto = await _context.Employees
+                    .AsNoTracking()
+                    .Where(e => e.Id == id)
+                    .Select(e => new EmployeeDto(
+                        e.Id,
+                        e.BirthDate,
+                        e.FirstName,
+                        e.LastName,
+                        e.Gender.ToString(),
+                        e.HireDate,
+                        e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
+                                .Select(t => t.TitleName)
+                                .FirstOrDefault(),
+                        e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                                .Select(s => s.Amount)
+                                .FirstOrDefault()
+                    ))
+                    .FirstOrDefaultAsync(cancellationToken);
+
+                // Обёртываем в Result внутри лямбды кэша
+                if (dto is null)
+                {
+                    return Result<EmployeeDto>.Failure(
+                        Error.NotFound("Employee.NotFound", $"Employee with id '{id}' does not exist")
+                    );
+                }
+
+                return Result<EmployeeDto>.Success(dto);
+            },
             options);
+
+        return result;
     }
 
     /// <inheritdoc />
@@ -434,6 +454,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     // ====================================================
     // Методы для управления связями (DepartmentEmployee)
     // ====================================================
+    /// <inheritdoc />
     public async Task<List<DepartmentEmployeeDto>> GetDepartmentEmployeesAsync(
         long employeeId, 
         CancellationToken cancellationToken = default)
@@ -460,7 +481,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
                 .ToListAsync(cancellationToken),
             options) ?? new List<DepartmentEmployeeDto>();
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentEmployeeDto?> GetCurrentDepartmentEmployeeAsync(
         long employeeId, 
         CancellationToken cancellationToken = default)
@@ -486,7 +507,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
                 .FirstOrDefaultAsync(cancellationToken),
             options);
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentEmployee> AssignDepartmentEmployeeAsync(long employeeId, CreateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -510,7 +531,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
 
         return newDe;
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentEmployee?> UpdateDepartmentEmployeeAsync(long employeeId, UpdateDepartmentEmployeeDto dto, CancellationToken cancellationToken = default)
     {
         var de = await _context.DepartmentEmployees
@@ -527,7 +548,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
         await _context.SaveChangesAsync(cancellationToken);
         return de;
     }
-
+    /// <inheritdoc />
     public async Task<bool> CloseDepartmentEmployeeAsync(long employeeId, CancellationToken cancellationToken = default)
     {
         var de = await _context.DepartmentEmployees
@@ -544,6 +565,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
     // ====================================================
     // Методы для управления связями (DepartmentManager)
     // ====================================================
+    /// <inheritdoc />
     public async Task<List<DepartmentManagerDto>> GetDepartmentManagersAsync(
         long employeeId, 
         CancellationToken cancellationToken = default)
@@ -570,7 +592,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
                 .ToListAsync(cancellationToken),
             options) ?? new List<DepartmentManagerDto>();
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentManagerDto?> GetCurrentDepartmentManagerAsync(
         long employeeId, 
         CancellationToken cancellationToken = default)
@@ -596,7 +618,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
                 .FirstOrDefaultAsync(cancellationToken),
             options);
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentManager> AssignDepartmentManagerAsync(long employeeId, CreateDepartmentManagerDto dto, CancellationToken cancellationToken = default)
     {
         var today = DateOnly.FromDateTime(DateTime.Now);
@@ -622,7 +644,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
 
         return newDm;
     }
-
+    /// <inheritdoc />
     public async Task<DepartmentManager?> UpdateDepartmentManagerAsync(long employeeId, UpdateDepartmentManagerDto dto, CancellationToken cancellationToken = default)
     {
         var dm = await _context.DepartmentManagers
@@ -639,7 +661,7 @@ public class EmployeeRepository(EmployeesDbContext _context, ICacheService _cach
         await _context.SaveChangesAsync(cancellationToken);
         return dm;
     }
-
+    /// <inheritdoc />
     public async Task<bool> CloseDepartmentManagerAsync(long employeeId, CancellationToken cancellationToken = default)
     {
         var dm = await _context.DepartmentManagers

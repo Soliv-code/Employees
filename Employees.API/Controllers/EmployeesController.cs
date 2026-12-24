@@ -31,7 +31,7 @@ public class EmployeesController(
         var result = await _repository.GetPagedAsync(query, cancellationToken);
         return Ok(result);
     }
-
+    /*
     [HttpGet("{id}")]
     [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
     [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
@@ -48,6 +48,31 @@ public class EmployeesController(
         }
 
         return Ok(dto);
+    }
+    */
+
+    [HttpGet("{id}")]
+    [ProducesResponseType(typeof(EmployeeDto), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(ProblemDetails), StatusCodes.Status404NotFound)]
+    [ProducesResponseType(StatusCodes.Status401Unauthorized)]
+    [ProducesResponseType(StatusCodes.Status403Forbidden)]
+    public async Task<IActionResult> GetById(long id, CancellationToken cancellationToken)
+    {
+        var result = await _repository.GetByIdAsync(id, cancellationToken);
+
+        // Единая точка маппинга Result -> IActionResult
+        if (result.IsFailure)
+        {
+            return NotFound(new ProblemDetails
+            {
+                Status = StatusCodes.Status404NotFound,
+                Title = "Employee Not Found",
+                Detail = result.Error?.Message
+            });
+        }
+
+        // Value уже является готовым DTO! Никаких лишних мапперов.
+        return Ok(result.Value);
     }
 
     [HttpPost]

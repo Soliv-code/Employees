@@ -20,7 +20,9 @@ public record Error(string Code, string Message, ErrorType Type)
     // Фабричные методы для удобства
     public static Error NotFound(string code, string message) => new(code, message, ErrorType.NotFound);
     public static Error Conflict(string code, string message) => new(code, message, ErrorType.Conflict);
+    public static Error BadRequest(string code, string message) => new(code, message, ErrorType.BadRequest);
     public static Error Validation(string code, string message) => new(code, message, ErrorType.Validation);
+    public static Error Internal(string code, string message) => new(code, message, ErrorType.Internal);
 }
 
 public class Result<T>

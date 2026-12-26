@@ -29,25 +29,24 @@ public interface IEmployeeRepository
     /// <param name="id">в формате long.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns></returns>
-    // Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
     // Теперть используем магию и кайфы .NET 11!
     Task<Result<EmployeeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Создание нового сотрудника
     /// </summary>
-    Task<Employee> CreateAsync(Employee employee, CancellationToken cancellationToken = default);
+    Task<Result<EmployeeDto>> CreateAsync(Employee employee, CancellationToken cancellationToken = default);
 
 
     /// <summary>
     /// Обновление существующего сотрудника
     /// </summary>
-    Task<Employee?> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default);
+    Task<Result<EmployeeDto>> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Удаление сотрудника по Id
     /// </summary>
-    Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(long id, CancellationToken cancellationToken = default);
 
 
     /// <summary>

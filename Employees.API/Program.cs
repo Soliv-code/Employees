@@ -82,50 +82,6 @@ builder.Services.AddSingleton<ICacheService, CacheService>();
 // ========================================================
 // JWT AUTHENTICATION + AUTHORIZATION (Keycloak)
 // ========================================================
-/*
-builder.Services.AddAuthentication("Bearer")
-    .AddJwtBearer("Bearer", options =>
-    {
-        options.Authority = "http://localhost:8080/realms/employees";
-        options.RequireHttpsMetadata = false;
-        options.Audience = "employees-api";
-
-        // Критично для Keycloak: отключаем переименование claim'ов
-        // (иначе realm_access может потеряться/переименоваться)
-        options.MapInboundClaims = false;
-
-        // Достаём роли из realm_access.roles и кладём как ClaimTypes.Role
-        options.Events = new JwtBearerEvents
-        {
-            OnTokenValidated = context =>
-            {
-                var realmAccessClaim = context.Principal?.FindFirst("realm_access");
-                if (realmAccessClaim is not null)
-                {
-                    using var json = JsonDocument.Parse(realmAccessClaim.Value);
-                    if (json.RootElement.TryGetProperty("roles", out var rolesElement)
-                        && rolesElement.ValueKind == JsonValueKind.Array)
-                    {
-                        foreach (var role in rolesElement.EnumerateArray())
-                        {
-                            var roleValue = role.GetString();
-                            if (!string.IsNullOrEmpty(roleValue))
-                            {
-                                context.Principal!.AddIdentity(new ClaimsIdentity(new[]
-                                {
-                                    new Claim(ClaimTypes.Role, roleValue)
-                                }));
-                            }
-                        }
-                    }
-                }
-                return Task.CompletedTask;
-            }
-        };
-    });
-
-builder.Services.AddAuthorization();
-*/
 builder.Services.AddKeycloakAuthentication(builder.Configuration);
 
 

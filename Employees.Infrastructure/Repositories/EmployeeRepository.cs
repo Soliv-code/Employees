@@ -132,23 +132,52 @@ public class EmployeeRepository(
     }
 
     /// <inheritdoc />
-    public async Task<Employee> CreateAsync(Employee employee, CancellationToken cancellationToken = default)
+    public async Task<Result<EmployeeDto>> CreateAsync(Employee employee, CancellationToken cancellationToken = default)
     {
         _context.Employees.Add(employee);
         await _context.SaveChangesAsync(cancellationToken);
+        // После сохранения получаем полный DTO (с CurrentTitle и CurrentAmount)
+        var dto = await _context.Employees
+            .AsNoTracking()
+            .Where(e => e.Id == employee.Id)
+            .Select(e => new EmployeeDto(
+                e.Id,
+                e.BirthDate,
+                e.FirstName,
+                e.LastName,
+                e.Gender.ToString(),
+                e.HireDate,
+                e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
+                        .Select(t => t.TitleName)
+                        .FirstOrDefault(),
+                e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                        .Select(s => s.Amount)
+                        .FirstOrDefault()
+            ))
+            .FirstOrDefaultAsync(cancellationToken);
+        
+        // Чекаем dto и если null дергаем Internal (добавил с badrequest)
+        if (dto is null)
+            return Result<EmployeeDto>.Failure(
+                Error.Internal("Employee.CreateFailed", $"Failed to create employee with id '{employee.Id}'")
+            );
 
-        return employee;
+        return Result<EmployeeDto>.Success(dto);
     }
 
     /// <inheritdoc />
-    public async Task<Employee?> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default)
+    public async Task<Result<EmployeeDto>> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default)
     {
-        var existing = await _context.Employees.FindAsync([id], cancellationToken);
+        var existing = await _context.Employees.FindAsync(new object[] { id }, cancellationToken);
 
         if (existing is null)
-            return null;
+        {
+            return Result<EmployeeDto>.Failure(
+                Error.NotFound("Employee.NotFound", $"Employee with id '{id}' does not exist")
+            );
+        }
 
-        // Обновляем поля
+        // Обновляем поля существующей сущности
         existing.BirthDate = employee.BirthDate;
         existing.FirstName = employee.FirstName;
         existing.LastName = employee.LastName;
@@ -157,22 +186,54 @@ public class EmployeeRepository(
 
         await _context.SaveChangesAsync(cancellationToken);
 
-        return existing;
+        // Возвращаем полный DTO после обновления
+        var dto = await _context.Employees
+            .AsNoTracking()
+            .Where(e => e.Id == id)
+            .Select(e => new EmployeeDto(
+                e.Id,
+                e.BirthDate,
+                e.FirstName,
+                e.LastName,
+                e.Gender.ToString(),
+                e.HireDate,
+                e.Titles.Where(t => t.ToDate == Title.ActiveToDate)
+                        .Select(t => t.TitleName)
+                        .FirstOrDefault(),
+                e.Salaries.Where(s => s.ToDate == Salary.ActiveToDate)
+                        .Select(s => s.Amount)
+                        .FirstOrDefault()
+            ))
+            .FirstOrDefaultAsync(cancellationToken);
+
+        if (dto is null)
+        {
+            return Result<EmployeeDto>.Failure(
+                Error.Internal("Employee.UpdateFailed", $"Failed to retrieve updated employee with id '{id}'")
+            );
+        }
+
+        return Result<EmployeeDto>.Success(dto);
     }
 
     /// <inheritdoc />
-    public async Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default)
+    public async Task<Result> DeleteAsync(long id, CancellationToken cancellationToken = default)
     {
+        
         var employee = await _context.Employees.FindAsync([id], cancellationToken);
 
-        if (employee is null)
-            return false;
 
-        _context.Employees.Remove(employee);
+        if (employee is null)
+            return Result.Failure(
+                Error.NotFound("Employee.NotFound", $"Employee with id '{id}' does not exist")
+            );
+
+        _context.Employees.Remove( employee );
         await _context.SaveChangesAsync(cancellationToken);
 
-        return true;
+        return Result.Success();
     }
+
 
     /// <inheritdoc />
     public async Task<int> GetTotalCountAsync(CancellationToken cancellationToken = default)
@@ -303,31 +364,6 @@ public class EmployeeRepository(
 
     /// Метод `UpdateTitleAsync` закоментирован, т.к. тяжёлая операция которая дублирует DELETE + POST
     /// А для SolftDelete нужно переделывать схему, а мы делаем это всё на тестовых данных!
-    /// 
-    /*
-    /// <inheritdoc />
-    public async Task<Title?> UpdateTitleAsync(long employeeId, DateOnly fromDate, UpdateTitleDto dto, CancellationToken cancellationToken = default)
-    {
-        var title = await _context.Titles
-            .FirstOrDefaultAsync(t => t.EmployeeId == employeeId && t.FromDate == fromDate, cancellationToken);
-
-        if (title == null) return null;
-
-        // БИЗНЕС-ПРАВИЛО: Запрещаем редактировать закрытые (исторические) должности
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        if (title.ToDate.HasValue && title.ToDate.Value < today)
-        {
-            throw new InvalidOperationException("Нельзя редактировать исторические (закрытые) должности. Создайте корректировку.");
-        }
-
-        // Обновляем данные (FromDate не трогаем, т.к. это часть PK)
-        title.TitleName = dto.TitleName;
-        title.ToDate = dto.ToDate;
-
-        await _context.SaveChangesAsync(cancellationToken);
-        return title;
-    }
-    */
 
     // ==========================================
     // Методы для управления зарплатой (Salary)

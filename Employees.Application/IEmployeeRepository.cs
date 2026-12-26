@@ -1,5 +1,6 @@
 ﻿using Employees.Application.Common;
 using Employees.Domain;
+using Employees.Domain.Common;
 using Employees.Domain.DTOs.Department;
 using Employees.Domain.DTOs.Employee;
 using Employees.Domain.DTOs.Salary;
@@ -20,7 +21,7 @@ public interface IEmployeeRepository
     /// <param name="query">Параметры пагинации: номер страницы и размер выборки.</param>
     /// <param name="cancellationToken">Токен отмены асинхронной операции.</param>
     /// <returns>Результат пагинации, содержащий список подразделений и метаданные (общее количество, текущая страница, размер страницы, общее число страниц).</returns>
-    Task<PagedResult<EmployeeDto>> GetPagedAsync(PaginationQuery query, CancellationToken cancellationToken = default);
+    Task<PagedResult<EmployeeDto>?> GetPagedAsync(PaginationQuery query, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Получение сотрудника по Id
@@ -28,23 +29,24 @@ public interface IEmployeeRepository
     /// <param name="id">в формате long.</param>
     /// <param name="cancellationToken">Токен отмены операции.</param>
     /// <returns></returns>
-    Task<EmployeeDto?> GetByIdAsync(long id, CancellationToken cancellationToken = default);
+    // Теперть используем магию и кайфы .NET 11!
+    Task<Result<EmployeeDto>> GetByIdAsync(long id, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Создание нового сотрудника
     /// </summary>
-    Task<Employee> CreateAsync(Employee employee, CancellationToken cancellationToken = default);
+    Task<Result<EmployeeDto>> CreateAsync(Employee employee, CancellationToken cancellationToken = default);
 
 
     /// <summary>
     /// Обновление существующего сотрудника
     /// </summary>
-    Task<Employee?> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default);
+    Task<Result<EmployeeDto>> UpdateAsync(long id, Employee employee, CancellationToken cancellationToken = default);
 
     /// <summary>
     /// Удаление сотрудника по Id
     /// </summary>
-    Task<bool> DeleteAsync(long id, CancellationToken cancellationToken = default);
+    Task<Result> DeleteAsync(long id, CancellationToken cancellationToken = default);
 
 
     /// <summary>
